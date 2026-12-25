@@ -13,6 +13,7 @@ final class Session {
 
     let scenario: Scenario
     let scene: MatrixScene
+    let widgets: WidgetBoard
     @ObservationIgnored let sound = Sound()
     @ObservationIgnored private let file: SaveFile
     @ObservationIgnored let options: Options
@@ -22,12 +23,15 @@ final class Session {
     private(set) var shownPhase: GameState.Phase
     private(set) var shownTrace = 0
     private(set) var isPlayingOut = false
+    private(set) var isWaitingOn = false
     private(set) var lines: [Line] = []
     /// Why the last thing did not work.
     private(set) var objection: String?
     private(set) var saveProblem: String?
 
     var asksForNewGame = false
+    /// Jacking in without a single program is allowed, but hardly ever meant.
+    var asksToGoUnarmed = false
     var openDocument: String?
     /// Reading inside the network. Costs no time.
     var showsFiles = false
@@ -42,6 +46,7 @@ final class Session {
         scene = MatrixScene(scenario)
         let scratch = options.demo == nil ? nil : URL.temporaryDirectory.appending(path: "hackerz-demo.json")
         file = SaveFile(options.save ?? scratch)
+        widgets = WidgetBoard(file.url.deletingLastPathComponent().appending(path: options.demo == nil ? "widgets.json" : "hackerz-demo-widgets.json"))
         let fresh = Game(scenario, seed: options.seed ?? .random(in: 1 ... .max))
         let saved = options.demo == nil ? file.load() : nil
         let start = saved.map { Game(scenario, state: $0) } ?? fresh
@@ -64,21 +69,56 @@ final class Session {
 
     /// Does something and plays out what follows. Ignored while the last thing is still playing out.
     func perform(_ action: Action) {
+        isWaitingOn = false
         Task { await carryOut(action) }
     }
 
-    private func carryOut(_ action: Action) async {
-        guard !isPlayingOut else { return }
+    func jackIn() {
+        if state.deck.isEmpty { asksToGoUnarmed = true } else { perform(.jackIn) }
+    }
+
+    /// Waits until something happens that is worth a decision. Doing anything else ends it.
+    func waitForNews() {
+        guard !isWaitingOn, !isPlayingOut else { isWaitingOn = false; return }
+        isWaitingOn = true
+        Task {
+            for _ in 0..<12 where isWaitingOn {
+                let events = await carryOut(.wait)
+                if events.isEmpty || shownPhase != .run || isInDanger || events.contains(where: Self.isNews) { break }
+            }
+            isWaitingOn = false
+        }
+    }
+
+    private static func isNews(_ event: HackerZCore.Event) -> Bool {
+        switch event {
+        case .ticked, .iceMoved, .noise: false
+        default: true
+        }
+    }
+
+    /// Whether ICE could be here within two ticks.
+    private var isInDanger: Bool {
+        guard let run = state.run else { return false }
+        return run.ice.contains { ice in
+            guard ice.isAwake, scenario.hops(from: ice.position, to: run.position) <= 1 else { return false }
+            return !game.has(.foresight) || game.nextStep(of: ice) == run.position
+        }
+    }
+
+    @discardableResult
+    private func carryOut(_ action: Action) async -> [HackerZCore.Event] {
+        guard !isPlayingOut else { return [] }
         let before = game
         let events = game.apply(action)
         if case .refused(let reason)? = events.first {
             objection = reason
             sound.play(events[0])
-            return
+            return []
         }
         objection = nil
         store()
-        guard !events.isEmpty else { return }
+        guard !events.isEmpty else { return [] }
 
         isPlayingOut = true
         if case .use = action { armed = nil }
@@ -100,12 +140,13 @@ final class Session {
         let wasInside = before.state.phase == .run
         settle()
         isPlayingOut = false
-        guard options.demo == nil else { return }
+        guard options.demo == nil else { return events }
         // Put what was just found in front of the player.
         if wasInside, shownPhase == .desk || events.contains(where: { if case .found = $0 { true } else { false } }) {
             openDocument = state.library.last { !state.read.contains($0) } ?? openDocument
             showsFiles = shownPhase == .run
         }
+        return events
     }
 
     /// Brings everything that lags behind up to date.
@@ -122,9 +163,9 @@ final class Session {
         scene.highlight(Set(targets), game)
     }
 
-    private func count(_ event: Event, _ before: Game) {
+    private func count(_ event: HackerZCore.Event, _ before: Game) {
         switch event {
-        case .ticked(let tick): if !(before.has(.coldHands) && tick <= 8) { shownTrace += Balance.tracePerTick }
+        case .ticked(let tick): if before.leavesTrace(tick) { shownTrace += 1 }
         case .noise(let noise, _): shownTrace += noise
         case .caught: shownTrace += Balance.sentryContactNoise
         default: break
@@ -170,7 +211,15 @@ final class Session {
         perform(armed.map { .use($0, at: node) } ?? .move(node))
     }
 
-    func arm(_ program: Int) { armed = armed == program ? nil : program }
+    func arm(_ program: Int) {
+        objection = nil
+        if state.run?.running.contains(where: { $0.id == program }) == true {
+            armed = nil
+            objection = "Already running.\nX stops the last one you started."
+        } else {
+            armed = armed == program ? nil : program
+        }
+    }
 
     func moveFocus(by step: Int) {
         // Left to right on screen, whatever the camera does.
@@ -183,6 +232,10 @@ final class Session {
     /// Returns whether the key meant something.
     func press(_ key: KeyEquivalent) -> Bool {
         guard shownPhase == .run else { return false }
+        if isWaitingOn {
+            isWaitingOn = false
+            return true
+        }
         if showsFiles {
             guard key == .escape || key == "f" else { return false }
             showsFiles = false
@@ -194,10 +247,13 @@ final class Session {
         case .return: if let focus { choose(focus) }
         case .escape: armed = nil; objection = nil
         case .space: perform(.wait)
+        case "w": waitForNews()
+        case "x": if let last = state.run?.running.last { perform(.stop(last.id)) }
         case "b": perform(.browse)
         case "j": perform(.jackOut)
         case "f": showsFiles = true
         case "c": scene.recentre()
+        case "h": widgets.isCleared.toggle()
         default:
             guard let number = key.character.wholeNumberValue, number >= 1, state.deck.indices.contains(number - 1) else { return false }
             arm(state.deck[number - 1].id)
@@ -212,15 +268,16 @@ final class Session {
         if lines.count > 60 { lines.removeFirst(lines.count - 60) }
     }
 
-    private func narrate(_ event: Event) {
+    private func narrate(_ event: HackerZCore.Event) {
         switch event {
         case .jackedIn: say("\(Self.label(state.version)) is in. The city goes quiet.", Theme.cyan)
         case .jackedOut(let node, let record): say(record ? "Out through the \(name(node)), with the record." : "Out through the \(name(node)).", Theme.green)
         case .moved(_, let node): say("→ \(name(node))", Theme.dim)
         case .found(let ids): for id in ids { say("Found: \(scenario.document(id)?.title ?? id)", Theme.green) }
         case .noise(let noise, let node): say("Noise +\(noise) at \(name(node))", noise >= Balance.audibleNoise ? Theme.amber : Theme.dim)
-        case .planted(let program, let node): say("\(program.name) planted at \(name(node)).")
-        case .fired(let program, let node): say("\(program.name) → \(name(node))", Theme.cyan)
+        case .started(let program, let node): say("\(program.name) → \(name(node))", Theme.cyan)
+        case .stopped(let program, let node): say("\(program.name) at \(name(node)) stopped before it was done.", Theme.amber)
+        case .faded(let program, let node): say("\(program.name) at \(name(node)) has ended.", Theme.dim)
         case .fizzled(let program, let node): say("\(program.name) finds nothing to do at \(name(node)).", Theme.dim)
         case .lockWeakened(let node, let left): say("\(name(node)): lock holds, \(left) to go.", Theme.amber)
         case .unlocked(let node): say("\(name(node)) is open.", Theme.green)

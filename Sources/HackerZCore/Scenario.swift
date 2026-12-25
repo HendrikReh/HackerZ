@@ -65,11 +65,11 @@ public struct Scenario: Codable, Sendable {
     }
 
     public enum Perk: String, Codable, Sendable {
-        /// More deck memory.
+        /// More disk space.
         case deckSpace
         /// Shows where the ICE goes next.
         case foresight
-        /// Breakers work faster.
+        /// Breakers need less work.
         case nimble
         /// The trace starts later.
         case coldHands
@@ -131,7 +131,6 @@ public struct Scenario: Codable, Sendable {
 
     public let title: String
     public let target: String
-    public let deckMemory: Int
     public let start: NodeID
     public let recordNode: NodeID
     public let recordDocument: String
@@ -219,7 +218,7 @@ extension Scenario.IceSpec {
 
 extension Scenario {
     private enum CodingKeys: String, CodingKey {
-        case title, target, deckMemory, start, recordNode, recordDocument, nodes, edges, ice, vault
+        case title, target, start, recordNode, recordDocument, nodes, edges, ice, vault
         case identities, memories, relics, news, endings
     }
 

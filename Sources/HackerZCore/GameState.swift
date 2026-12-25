@@ -16,6 +16,8 @@ public struct GameState: Codable, Equatable, Sendable {
     public internal(set) var day = 1
     /// Z.01, Z.02 and so on.
     public internal(set) var version = 1
+    public internal(set) var hardware = Hardware()
+    /// What is on the disk.
     public internal(set) var deck: [Program] = []
     /// The staff badge that Mirror programs use.
     public internal(set) var badge: String?
@@ -55,24 +57,14 @@ public struct Run: Codable, Equatable, Sendable {
     /// Remaining strength of every lock that is still closed.
     public internal(set) var locks: [NodeID: Int]
     public internal(set) var ice: [Ice]
-    public internal(set) var charges: [Charge] = []
+    /// What is in memory right now, in the order it was started.
+    public internal(set) var running: [Running] = []
     public internal(set) var lockdownAt: Int?
     public internal(set) var closedExits: Set<NodeID> = []
     public internal(set) var visited: Set<NodeID>
     public internal(set) var hasRecord = false
 
     public var isLockedDown: Bool { lockdownAt != nil }
-}
-
-/// A program planted with a delay.
-public struct Charge: Codable, Hashable, Sendable {
-    public let program: Program
-    public let node: NodeID
-    /// `nil` for a Lull, which waits for ICE to walk into it.
-    public internal(set) var firesAt: Int?
-
-    /// Turns the due time into a countdown, to compare situations at different times.
-    public mutating func rebase(to tick: Int) { firesAt = firesAt.map { $0 - tick } }
 }
 
 public struct Ice: Codable, Hashable, Identifiable, Sendable {
@@ -110,7 +102,10 @@ public enum Action: Codable, Equatable, Sendable {
     case move(NodeID)
     case wait
     case browse
+    /// Starts a program. It works while you do other things.
     case use(Int, at: NodeID)
+    /// Takes a running program out of memory.
+    case stop(Int)
     case say(String)
     case jackOut
     // Afterwards
@@ -128,9 +123,15 @@ public enum Event: Equatable, Sendable {
     case moved(from: NodeID, to: NodeID)
     case ticked(Int)
     case noise(Int, at: NodeID)
-    case planted(Program, at: NodeID)
+    case started(Program, at: NodeID)
+    /// It has a result: a lock gives way, a copy is complete, ICE falls asleep.
     case fired(Program, at: NodeID)
+    /// There was nothing left to do for it.
     case fizzled(Program, at: NodeID)
+    /// It was stopped before it was done.
+    case stopped(Program, at: NodeID)
+    /// A Lull is over.
+    case faded(Program, at: NodeID)
     case lockWeakened(NodeID, left: Int)
     case unlocked(NodeID)
     case phraseRejected

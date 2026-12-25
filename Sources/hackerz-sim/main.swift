@@ -31,6 +31,10 @@ for (route, allowed) in [(Route.quiet, 35...62), (.loud, 75...92)] {
     let wins = games.filter(\.result.won)
     let traces = wins.map { finalTrace($0.result.player) }
     report("\(route.rawValue) wins", wins.count == games.count, "\(wins.count) of \(games.count)")
+    for (seed, result) in games where !result.won {
+        let state = result.player.game.state
+        print("      seed \(seed): \(result.player.gaveUp ? "gave up searching" : "no way") on day \(state.day) at \(state.run?.position ?? "the desk"), trace \(result.player.trace)")
+    }
     if CommandLine.arguments.contains("--show"), let first = wins.first {
         print("      " + first.result.player.actions.map { "\($0)".replacingOccurrences(of: "HackerZCore.", with: "") }.joined(separator: " "))
     }
@@ -44,7 +48,7 @@ var second = 0, unsure = 0
 for seed in 1...min(seeds, 3) {
     var player = Player(Game(scenario, seed: seed))
     guard player.practiseLoudly() else { unsure += 1; continue }
-    if player.stealLoudly(limit: 2_000_000) { second += 1 } else if player.gaveUp { unsure += 1 }
+    if player.stealLoudly(limit: 2_000_000, isThorough: true) { second += 1 } else if player.gaveUp { unsure += 1 }
 }
 report("same trick twice fails", second == 0 && unsure == 0, "\(second) of \(min(seeds, 3)) got away with it, \(unsure) undecided")
 

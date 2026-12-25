@@ -1,7 +1,6 @@
 {
   "title": "Record 026",
   "target": "Meridian",
-  "deckMemory": 12,
   "start": "gate",
   "recordNode": "vault",
   "recordDocument": "record-026",
@@ -72,11 +71,11 @@
     {"id": "lindqvist", "name": "Nils Lindqvist", "role": "Night porter", "holds": true, "knownFrom": "directory"}
   ],
   "memories": [
-    {"id": "workshop", "title": "The bench by the window", "perk": "deckSpace", "effect": "+2 deck memory",
+    {"id": "workshop", "title": "The bench by the window", "perk": "deckSpace", "effect": "+2 disk space",
      "text": "Solder smoke and rain. Somebody older than you is showing you how to fit one more board into a case that is already full. You remember the hands. You have never been able to remember the face."},
     {"id": "stairwell", "title": "Eleven floors in the dark", "perk": "foresight", "effect": "Shows where the ICE goes next",
      "text": "The lifts in Kessel were off all that winter. You learned to tell by the footsteps who was coming down, how fast, and at which landing you had to be gone."},
-    {"id": "firstlock", "title": "The first lock", "perk": "nimble", "effect": "Breakers work 1 tick faster",
+    {"id": "firstlock", "title": "The first lock", "perk": "nimble", "effect": "Breakers need 1 unit less work per lock",
      "text": "A vending machine at the ferry terminal. You were nine. You did not even want what was in it. You wanted the sound it made."},
     {"id": "harbour", "title": "The day they drained the harbour", "perk": "coldHands", "effect": "The first 8 ticks leave no trace",
      "text": "The whole city stood on the wall and watched the water go. Nobody spoke. You were very small, and you held your breath until your ears rang, because it seemed polite."},

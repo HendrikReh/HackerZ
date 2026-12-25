@@ -1,18 +1,16 @@
 import HackerZCore
-import RealityKit
 import SwiftUI
 
-/// Inside the network: the 3D scene with everything you can touch on top.
+/// Inside the network: everything you can touch. The 3D picture behind it is the NetworkView.
 struct MatrixView: View {
     let session: Session
-    @State private var updates: EventSubscription?
     @State private var lastDrag = CGSize.zero
     @State private var lastZoom = 1.0
 
     var body: some View {
         GeometryReader { space in
             ZStack {
-                network
+                Color.clear.contentShape(.rect)
                     .gesture(orbit).simultaneousGesture(pinch)
                     .accessibilityHidden(true)
                 Group {
@@ -25,9 +23,15 @@ struct MatrixView: View {
                     Label(problem, systemImage: "exclamationmark.triangle").padding().background(Theme.panel).foregroundStyle(Theme.red)
                 }
             }
-            .onChange(of: space.size, initial: true) { _, size in session.scene.fit(size) }
+            .onChange(of: space.size, initial: true) { _, size in session.scene.fit(size, margins) }
+            .onChange(of: session.widgets.isCleared) { session.scene.fit(space.size, margins) }
         }
         .background(KeyCatcher(session: session))
+    }
+
+    /// Room on the left and right that belongs to the widgets.
+    private var margins: (left: CGFloat, right: CGFloat) {
+        session.widgets.isCleared ? (70, 140) : (Widget.leftWidth + 20, Widget.rightWidth + 20)
     }
 
     private var files: some View {
@@ -46,20 +50,6 @@ struct MatrixView: View {
             .frame(maxWidth: 1020, maxHeight: 620)
             .padding(30)
         }
-    }
-
-    private var network: some View {
-        RealityView { content in
-            content.camera = .virtual
-            content.renderingEffects.customPostProcessing = .effect(Glow(mood: session.scene.mood))
-            await session.scene.build()
-            // The view comes back after every visit to the desk, the scene stays the same.
-            content.add(session.scene.root)
-            updates = content.subscribe(to: SceneEvents.Update.self) { [scene = session.scene] event in
-                scene.update(Float(event.deltaTime))
-            }
-        }
-        .ignoresSafeArea()
     }
 
     private var orbit: some Gesture {
@@ -83,31 +73,60 @@ struct MatrixView: View {
     // MARK: Labels
 
     private func labels(in size: CGSize) -> some View {
-        ZStack {
+        let places = labelPlaces(in: size)
+        return ZStack {
             ForEach(session.scenario.nodes) { node in
-                if let point = session.scene.view.project(session.scene.position(node.id) - [0, 1.25, 0], in: size) {
-                    NodeLabel(session: session, node: node).position(x: point.x, y: point.y + 16)
+                if let point = places.nodes[node.id] {
+                    NodeLabel(session: session, node: node).position(point).zIndex(session.focus == node.id ? 1 : 0)
                 }
             }
-            let places = icePlaces(in: size)
             ForEach(session.state.run?.ice ?? []) { ice in
-                if let point = places[ice.id] { IceLabel(session: session, ice: ice).position(point) }
+                if let point = places.ice[ice.id] { IceLabel(session: session, ice: ice).position(point) }
             }
         }
         .frame(width: size.width, height: size.height)
     }
 
-    /// Above each piece of ICE, but never under the trace bar or on top of each other.
-    private func icePlaces(in size: CGSize) -> [String: CGPoint] {
-        var places: [String: CGPoint] = [:]
-        for ice in session.state.run?.ice ?? [] {
-            guard let place = session.scene.icePositions[ice.id],
-                  var point = session.scene.view.project(place + [0, ice.kind == .black ? 1.7 : 0.75, 0], in: size) else { continue }
-            point.y = max(point.y - 8, 82)
-            while let other = places.values.first(where: { abs($0.x - point.x) < 170 && abs($0.y - point.y) < 34 }) { point.y = other.y + 34 }
-            places[ice.id] = point
+    /// Names go below their node and above their ICE. Where they would cover each other, they make room.
+    private func labelPlaces(in size: CGSize) -> (nodes: [NodeID: CGPoint], ice: [String: CGPoint]) {
+        guard let run = session.state.run else { return ([:], [:]) }
+        let targets = session.targets
+        var taken: [CGRect] = []
+        func settle(_ start: CGRect, up: Bool) -> CGRect {
+            var rect = start
+            for _ in 0..<4 {
+                guard let other = taken.first(where: { $0.intersects(rect) }) else { return rect }
+                rect.origin.y = up ? other.minY - rect.height - 1 : other.maxY + 1
+                // Too far away it would look like the name of something else. Then rather overlap.
+                if abs(rect.minY - start.minY) > 40 { return start }
+            }
+            return start
         }
-        return places
+
+        var nodes: [NodeID: CGPoint] = [:]
+        // Where you are and where you can go keeps its place, the rest moves.
+        func rank(_ node: NodeID) -> Int { node == run.position ? 0 : targets.contains(node) ? 1 : 2 }
+        for node in session.scenario.nodes.sorted(by: { (rank($0.id), $0.id) < (rank($1.id), $1.id) }) {
+            guard let point = session.scene.view.project(session.scene.position(node.id) - [0, 1.25, 0], in: size) else { continue }
+            let label = NodeLabel(session: session, node: node).roughSize
+            let rect = settle(CGRect(x: point.x - label.width / 2, y: point.y + 4, width: label.width, height: label.height), up: false)
+            taken.append(rect)
+            nodes[node.id] = CGPoint(x: rect.midX, y: rect.midY)
+        }
+
+        var pieces: [String: CGPoint] = [:]
+        for ice in run.ice {
+            guard let place = session.scene.icePositions[ice.id],
+                  let point = session.scene.view.project(place + [0, ice.kind == .black ? 1.7 : 0.75, 0], in: size) else { continue }
+            let label = CGSize(width: 128, height: 35), top: CGFloat = 64
+            let start = CGRect(x: point.x - label.width / 2, y: max(top, point.y - 8 - label.height / 2), width: label.width, height: label.height)
+            var rect = settle(start, up: true)
+            // Not under the trace bar.
+            if rect.minY < top { rect = settle(start, up: false) }
+            taken.append(rect)
+            pieces[ice.id] = CGPoint(x: rect.midX, y: rect.midY)
+        }
+        return (nodes, pieces)
     }
 }
 
@@ -129,6 +148,9 @@ private struct NodeLabel: View {
                     if !session.game.documents(at: node.id).isEmpty { Image(systemName: "doc.text").font(.system(size: 10)) }
                 }
                 if let note { Text(note).font(Theme.small).foregroundStyle(Theme.text) }
+                ForEach(session.state.run?.running.filter { $0.node == node.id } ?? []) { item in
+                    Text(progress(of: item)).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(item.program.payload.color)
+                }
             }
             .padding(.horizontal, 8).padding(.vertical, 4)
             .foregroundStyle(isHere ? .white : color)
@@ -145,6 +167,20 @@ private struct NodeLabel: View {
         .accessibilityLabel(spoken)
     }
 
+    /// Close enough to keep labels apart. Leaves out the note, or pointing at a node would push the others around.
+    var roughSize: CGSize {
+        let signs = [symbol != nil, lock > 1, !session.game.documents(at: node.id).isEmpty].count { $0 }
+        let running = session.state.run?.running.filter { $0.node == node.id } ?? []
+        let width = max(CGFloat(node.name.count) * 7.3 + CGFloat(signs) * 17, running.map { CGFloat(progress(of: $0).count) * 6.5 }.max() ?? 0)
+        return CGSize(width: width + 16, height: 23 + CGFloat(running.count) * 15)
+    }
+
+    private func progress(of item: Running) -> String {
+        let name = Part(item.program.payload).name
+        guard let ticks = session.game.ticksLeft[item.id] else { return "\(name) waits" }
+        return "\(name), \(ticks) \(ticks == 1 ? "tick" : "ticks")"
+    }
+
     private var lock: Int { session.state.run?.locks[node.id] ?? 0 }
 
     private var symbol: String? {
@@ -158,12 +194,17 @@ private struct NodeLabel: View {
     private var note: String? {
         if let ticks = session.game.ticksUntilClosed(node.id) { return "closes in \(ticks)" }
         guard session.focus == node.id, session.targets.contains(node.id) else { return nil }
-        guard let program = session.armed.flatMap(session.game.program) else { return "1 tick" }
+        guard let program = session.armed.flatMap(session.game.program) else {
+            let lost = session.game.stopped(byMovingTo: node.id).map(\.program.name)
+            return "1 tick" + (lost.isEmpty ? "" : ", stops " + lost.joined(separator: " and "))
+        }
         let plan = session.game.forecast(program, at: node.id)
-        let noise = "+\(plan.noise)% noise" + (plan.dependsOnBadge ? ", if the badge holds" : "")
-        if program.payload == .lull && program.delivery == .delayed { return "trap, 1 tick now, \(noise) when it springs" }
-        if let fuse = plan.fuse { return "1 tick now, goes off in \(fuse), \(noise)" }
-        return "\(plan.time) \(plan.time == 1 ? "tick" : "ticks"), \(noise)"
+        let times = plan.results > 1 ? "\(plan.results) × " : ""
+        let noise = "+\(times)\(plan.noise)% noise" + (plan.dependsOnBadge ? ", if the badge holds" : "")
+            + (plan.isCovered ? ", not heard" : plan.noise >= Balance.audibleNoise ? ", ICE can hear it" : "")
+        let ticks = "\(plan.time) \(plan.time == 1 ? "tick" : "ticks")"
+        guard program.payload == .lull else { return "\(ticks), \(noise)" }
+        return program.delivery == .delayed ? "waits for ICE, \(noise)" : "quiet for \(ticks), \(noise)"
     }
 
     private func border(_ isTarget: Bool, _ isHere: Bool, _ color: Color) -> Color {

@@ -8,7 +8,7 @@ func small(ice: String = "", documents: [Scenario.Document] = [note, record], me
     }
     let kept = memories ? [memory("a", "deckSpace"), memory("b", "nimble")].joined(separator: ",") : ""
     let json = """
-    {"title":"t","target":"t","deckMemory":12,"start":"door","recordNode":"safe","recordDocument":"record",
+    {"title":"t","target":"t","start":"door","recordNode":"safe","recordDocument":"record",
      "nodes":[
       {"id":"door","name":"Door","model":"gate","position":[0,0,0],"exitClosesAfter":5,"blurb":""},
       {"id":"hall","name":"Hall","model":"hub","position":[1,0,0],"blurb":""},
@@ -46,4 +46,17 @@ func inside(_ scenario: Scenario, _ programs: [(Payload, Mask, Delivery)] = []) 
 
 extension [Event] {
     var refused: Bool { contains { if case .refused = $0 { true } else { false } } }
+}
+
+extension Game {
+    @discardableResult
+    mutating func wait(for ticks: Int) -> [Event] { (0..<ticks).flatMap { _ in apply(.wait) } }
+
+    /// Waits until nothing runs any more.
+    @discardableResult
+    mutating func finish() -> [Event] {
+        var events: [Event] = []
+        for _ in 0..<60 where state.run?.running.isEmpty == false { events += apply(.wait) }
+        return events
+    }
 }

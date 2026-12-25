@@ -20,9 +20,9 @@ public enum Mask: String, Codable, CaseIterable, Sendable {
 
 /// How a program reaches its target.
 public enum Delivery: String, Codable, CaseIterable, Sendable {
-    /// From next door, right now.
+    /// From next door. Stops when you walk away.
     case direct
-    /// Planted now, goes off later. You can be somewhere else by then.
+    /// Keeps running when you walk away. A planted Lull waits for ICE.
     case delayed
     /// Reaches one node further.
     case relay
@@ -38,7 +38,10 @@ public enum Part: String, Codable, CaseIterable, Sendable, CodingKeyRepresentabl
     public init(_ mask: Mask) { self = Part(rawValue: mask.rawValue)! }
     public init(_ delivery: Delivery) { self = Part(rawValue: delivery.rawValue)! }
 
-    /// Memory the part takes up in the deck.
+    /// The word the game uses for it.
+    public var word: String { self == .delayed ? "planted" : rawValue }
+
+    /// What the part takes up, on disk and in memory.
     public var size: Int {
         switch self {
         case .breaker: 3
@@ -58,7 +61,7 @@ public struct Program: Codable, Hashable, Identifiable, Sendable {
     public let payload: Payload
     public let mask: Mask
     public let delivery: Delivery
-    /// Found on another copy. Takes no memory.
+    /// Found on another copy. Takes no disk space.
     public let isGift: Bool
 
     public init(id: Int, _ payload: Payload, _ mask: Mask, _ delivery: Delivery, isGift: Bool = false) {
@@ -70,7 +73,10 @@ public struct Program: Codable, Hashable, Identifiable, Sendable {
     }
 
     public var parts: [Part] { [Part(payload), Part(mask), Part(delivery)] }
-    public var size: Int { isGift ? 0 : parts.reduce(0) { $0 + $1.size } }
+    /// What it takes up on disk.
+    public var size: Int { isGift ? 0 : footprint }
+    /// What it takes up in memory while it runs. Even gifts do.
+    public var footprint: Int { parts.reduce(0) { $0 + $1.size } }
 
     /// How far away the target may be.
     public var reach: Int {
@@ -111,7 +117,8 @@ public enum Balance {
     public static let forgottenPerDay = 2
 
     public static let lockdownTrace = 100
-    public static let tracePerTick = 1
+    /// The trace grows by one every so many ticks, even if you do nothing.
+    public static let ticksPerTrace = 2
     public static let wrongPhraseNoise = 14
     public static let browseTime = 2, browseNoise = 2
     public static let sentryContactNoise = 18
@@ -120,20 +127,27 @@ public enum Balance {
     /// Noise this loud makes sentries come and look, if they are close enough to hear it.
     public static let audibleNoise = 9, hearingRange = 3, searchTicks = 2
 
-    public static let sentrySleep = 5, blackSleep = 4
+    public static let sentrySleep = 7, blackSleep = 6
     public static let patrolPace = 2, huntPace = 1
+    /// How many ticks ahead you can tell what the ICE will do.
+    public static let foresight = 3
 
     public static func noise(_ payload: Payload) -> Double {
         switch payload {
         case .breaker: 14
         case .leech: 8
-        case .lull: 6
+        case .lull: 5
         }
     }
 
-    public static func time(_ payload: Payload) -> Int { payload == .breaker ? 2 : 1 }
-    public static let driftTime = 2, relayTime = 1, recordTime = 1
-    public static let plantTime = 1, fuse = 2
+    /// Units of work for one lock or one copy. A core does one per tick.
+    public static let breakerWork = 7, leechWork = 2, recordWork = 3, nimbleSaves = 1
+    public static let driftFactor = 1.5, relayWork = 1
+    /// Ticks by which these shorten a Lull.
+    public static let driftSleep = 2, relaySleep = 1
+
+    /// What a Lull leaves of the noise at its node.
+    public static let coverNoise = 0.5
     public static let driftNoise = 0.45, mirrorNoise = 0.35, badBadgeNoise = 1.5
 }
 

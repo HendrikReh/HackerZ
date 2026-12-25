@@ -32,7 +32,8 @@ public struct Game: Sendable {
         case .wait: pass(1, &events)
         case .browse: browse(&events)
         case .use(let id, let node):
-            if let program = program(id) { use(program, at: node, &events) }
+            if let program = program(id) { start(program, at: node, &events) }
+        case .stop(let id): stop(id, &events)
         case .say(let phrase): say(phrase, &events)
         case .jackOut: jackOut(&events)
         case .forget(let memory): reboot(losing: memory, &events)
@@ -50,8 +51,19 @@ public struct Game: Sendable {
         scenario.memories.contains { $0.perk == perk && state.memories.contains($0.id) }
     }
 
-    public var deckMemory: Int { scenario.deckMemory + (has(.deckSpace) ? 2 : 0) }
-    public var deckUsed: Int { state.deck.reduce(0) { $0 + $1.size } }
+    public var disk: Int { state.hardware.disk + (has(.deckSpace) ? 2 : 0) }
+    public var diskUsed: Int { state.deck.reduce(0) { $0 + $1.size } }
+    public var memoryUsed: Int { state.run?.running.reduce(0) { $0 + $1.program.footprint } ?? 0 }
+
+    /// Ticks until each running program is done, by program id.
+    public var ticksLeft: [Int: Int] { state.run?.schedule(on: state.hardware.cores) ?? [:] }
+
+    /// Programs that would stop if you went there, because you would be too far away.
+    public func stopped(byMovingTo node: NodeID) -> [Running] {
+        state.run?.running.filter { item in
+            item.stage != .holding && item.range.map { scenario.hops(from: node, to: item.node) > $0 } == true
+        } ?? []
+    }
 
     public func program(_ id: Int) -> Program? { state.deck.first { $0.id == id } }
 
@@ -83,18 +95,30 @@ public struct Game: Sendable {
 
     /// The price of using a program, as far as you can know it.
     public struct Forecast: Equatable, Sendable {
-        /// Ticks you are busy.
+        /// Ticks until it is done, next to everything else that is running. For a Lull, how long it holds.
         public let time: Int
-        /// Trace it adds when it goes off.
+        /// Trace it adds with every result.
         public let noise: Int
-        /// Ticks until a planted program goes off. `nil` if it works right away or waits for ICE.
-        public let fuse: Int?
+        /// How many results it takes. A vault has more than one lock.
+        public let results: Int
+        /// A Lull keeps nearby ICE from hearing it.
+        public let isCovered: Bool
         /// Mirror is only as good as the badge.
         public let dependsOnBadge: Bool
     }
 
     public func forecast(_ program: Program, at node: NodeID) -> Forecast {
-        forecast(program, at: node, badgeHolds: true)
+        var time = 0
+        if program.payload == .lull {
+            time = hold(program, at: node)
+        } else if var run = state.run {
+            if !run.running.contains(where: { $0.id == program.id }) { run.running.append(prepared(program, at: node)) }
+            time = run.schedule(on: state.hardware.cores)[program.id] ?? 0
+        }
+        let noise = noise(of: program, at: node)
+        return Forecast(time: time, noise: noise.amount,
+                        results: program.payload == .breaker ? max(1, state.run?.locks[node] ?? 1) : 1,
+                        isCovered: state.run?.isQuiet(node) == true, dependsOnBadge: noise.showsBadge)
     }
 
     /// Why an action is not possible right now. `nil` if it is.
@@ -105,7 +129,7 @@ public struct Game: Sendable {
         case .build(let payload, let mask, let delivery):
             guard state.phase == .desk else { return "You can only build at the desk." }
             let size = Program(id: 0, payload, mask, delivery).size
-            return deckUsed + size <= deckMemory ? nil : "Not enough deck memory."
+            return diskUsed + size <= disk ? nil : "Not enough disk space."
         case .scrap(let id):
             guard state.phase == .desk else { return "You can only change the deck at the desk." }
             return program(id) == nil ? "That program is not in the deck." : nil
@@ -122,6 +146,9 @@ public struct Game: Sendable {
             if !documents(at: run.position).isEmpty { return nil }
             return holdsRecord(run.position) ? "The record is too large to read here. Copy it with a Leech." : "Nothing new to read here."
         case .use(let id, let node): return objectionToUse(id, node)
+        case .stop(let id):
+            guard let run = state.run, state.phase == .run else { return "Not from here." }
+            return run.running.contains { $0.id == id } ? nil : "That is not running."
         case .say:
             guard let run = state.run, state.phase == .run else { return "Not from here." }
             guard (run.locks[scenario.vault.node] ?? 0) > 0 else { return "The vault is already open." }
@@ -151,7 +178,7 @@ public struct Game: Sendable {
             } } }
         case .run:
             all = [.wait, .browse, .jackOut] + scenario.nodes.map { .move($0.id) }
-            for program in state.deck { all += scenario.nodes.map { .use(program.id, at: $0.id) } }
+            for program in state.deck { all += scenario.nodes.map { .use(program.id, at: $0.id) } + [.stop(program.id)] }
         case .flatline: all = state.memories.isEmpty ? [.forget(nil)] : state.memories.map { .forget($0) }
         case .verdict: all = scenario.endings.map { .deliver($0.id) }
         case .epilogue: all = []
@@ -177,6 +204,38 @@ public struct Game: Sendable {
 
     /// Ticks until it takes that step.
     public func ticksUntilStep(of ice: Ice) -> Int { ice.idleTicks + max(1, pace(ice) - ice.stride) }
+
+    /// What happens if you stay where you are and wait. Never gives away what the ICE will do,
+    /// except to those who remember the stairwell, and to them only a few ticks ahead.
+    public func upcoming(within ticks: Int = 12) -> [Upcoming] {
+        guard state.phase == .run, let run = state.run else { return [] }
+        var ahead = self
+        var all: [Upcoming] = []
+        let holding = Set(run.running.filter { $0.stage == .holding }.map(\.id))
+        var idle = Set(run.ice.filter { !$0.isAwake }.map(\.id))
+        var isDisturbed = false
+        for tick in 1...ticks where ahead.state.phase == .run {
+            let seesIce = has(.foresight) && tick <= Balance.foresight
+            for event in ahead.apply(.wait) {
+                let isShown: Bool
+                switch event {
+                case .lockWeakened, .unlocked, .recordTaken, .fizzled, .exitClosed: isShown = true
+                case .fired(let program, _): isShown = program.payload == .leech
+                // A trap that ends, or a sentry that is done reporting, means ICE was there before.
+                case .faded(let program, _): isShown = holding.contains(program.id) || seesIce
+                case .iceWoke(let id): isShown = idle.remove(id) != nil || seesIce
+                case .lockdown: isShown = !isDisturbed || seesIce
+                case .iceMoved, .flatlined: isShown = seesIce
+                case .caught:
+                    isShown = seesIce
+                    isDisturbed = true
+                default: isShown = false
+                }
+                if isShown { all.append(Upcoming(ticks: tick, event: event)) }
+            }
+        }
+        return all
+    }
 
     // MARK: Desk
 
@@ -231,29 +290,39 @@ public struct Game: Sendable {
 
     private func objectionToUse(_ id: Int, _ node: NodeID) -> String? {
         guard let run = state.run, state.phase == .run else { return "Not from here." }
-        guard let program = program(id) else { return "That program is not in the deck." }
+        guard let program = program(id) else { return "That program is not on the disk." }
         guard scenario.node(node) != nil else { return "No such node." }
+        guard !run.running.contains(where: { $0.id == id }) else { return "Already running." }
         if let part = program.parts.first(where: { state.familiarity($0) == .blocked }) {
-            return "The ICE blocks everything with \(part.rawValue) in it."
+            return "The ICE blocks everything with \(part.word) in it."
         }
-        guard scenario.hops(from: run.position, to: node) <= program.reach else { return "Out of reach." }
+        guard scenario.hops(from: run.position, to: node) <= reach(of: program, at: node) else { return "Out of reach." }
         if program.mask == .mirror {
             guard let badge = state.badge else { return "Mirror needs a badge. Set one at the desk." }
             if state.flagged.contains(badge) { return "That badge has been flagged." }
         }
         let locked = (run.locks[node] ?? 0) > 0
-        switch program.payload {
-        case .breaker:
-            return locked ? nil : "Nothing to break there."
+        let others = run.running.filter { $0.node == node }
+        let reason: String? = switch program.payload {
+        case .breaker: locked ? nil : "Nothing to break there."
         case .leech:
-            if locked { return "Locked." }
-            return holdsRecord(node) || !documents(at: node).isEmpty ? nil : "Nothing to copy there."
+            if locked { run.isBreaking(node) ? nil : "Locked." }
+            else { holdsRecord(node) || !documents(at: node).isEmpty ? nil : "Nothing to copy there." }
         case .lull:
-            if program.delivery == .delayed {
-                return run.charges.contains { $0.node == node && $0.firesAt == nil } ? "There is already a trap there." : nil
-            }
-            return run.ice.contains { $0.position == node && $0.isAwake } ? nil : "No ICE awake there."
+            if program.delivery == .delayed || run.ice.contains(where: { $0.position == node && $0.isAwake }) { nil }
+            // A Lull also covers up what your own programs are doing.
+            else { others.contains { $0.stage != .holding && $0.program.payload != .lull } ? nil : "Nothing there to quiet." }
         }
+        if let reason { return reason }
+        if others.contains(where: { $0.program.payload == program.payload }) { return "One \(program.payload.rawValue) is enough there." }
+        let free = state.hardware.memory - memoryUsed
+        return program.footprint <= free ? nil : "Needs \(program.footprint) memory, \(free) is free."
+    }
+
+    /// While a Breaker works on a door, a Leech can wait next to it and slip through.
+    private func reach(of program: Program, at node: NodeID) -> Int {
+        let slipsThrough = program.payload == .leech && (state.run?.locks[node] ?? 0) > 0 && state.run?.isBreaking(node) == true
+        return program.reach + (slipsThrough ? 1 : 0)
     }
 
     private mutating func move(to node: NodeID, _ events: inout [Event]) {
@@ -263,6 +332,7 @@ public struct Game: Sendable {
         events.append(.moved(from: from, to: node))
         checkContact(&events)
         if state.phase == .run { pickUp(&events) }
+        for item in stopped(byMovingTo: node) { stop(item.id, &events) }
         pass(1, &events)
     }
 
@@ -320,75 +390,158 @@ public struct Game: Sendable {
 
     // MARK: Programs
 
-    private func forecast(_ program: Program, at node: NodeID, badgeHolds: Bool) -> Forecast {
-        var work = Balance.time(program.payload)
-        if program.payload == .breaker, has(.nimble) { work -= 1 }
-        if program.payload == .leech, holdsRecord(node) { work += Balance.recordTime }
-        if program.mask == .drift { work += Balance.driftTime }
-        if program.delivery == .relay { work += Balance.relayTime }
-
+    /// Trace that one result adds, and whether the badge matters for it.
+    private func noise(of program: Program, at node: NodeID, badgeHolds: Bool = true) -> (amount: Int, showsBadge: Bool) {
         // Staff have no business where badges mean nothing, so there Mirror is as loud as no mask.
         let mirrored = program.mask == .mirror && scenario.node(node)?.staff == true
         var noise = Balance.noise(program.payload) * state.familiarity(program).noiseFactor
         if program.mask == .drift { noise *= Balance.driftNoise }
         if mirrored { noise *= badgeHolds ? Balance.mirrorNoise : Balance.badBadgeNoise }
-
-        let planted = program.delivery == .delayed
-        return Forecast(time: planted ? Balance.plantTime : work,
-                        noise: noise.isFinite ? Int(noise.rounded(.up)) : 0,
-                        fuse: planted && program.payload != .lull ? work + Balance.fuse : nil,
-                        dependsOnBadge: mirrored)
+        if program.payload != .lull, state.run?.isQuiet(node) == true { noise *= Balance.coverNoise }
+        return (noise.isFinite ? Int(noise.rounded(.up)) : 0, mirrored)
     }
 
-    private mutating func use(_ program: Program, at node: NodeID, _ events: inout [Event]) {
-        let plan = forecast(program, at: node)
-        if program.delivery == .delayed {
-            let due = plan.fuse.map { (state.run?.tick ?? 0) + $0 }
-            state.run?.charges.append(Charge(program: program, node: node, firesAt: due))
-            events.append(.planted(program, at: node))
-            pass(plan.time, &events)
-        } else if program.payload == .lull {
-            // Sleep comes first, so the ICE cannot walk away while you aim.
-            fire(program, at: node, &events)
-            pass(plan.time, &events)
-        } else {
-            pass(plan.time, &events)
-            if state.phase == .run { fire(program, at: node, &events) }
+    /// How long a Lull holds a node: as long as the last piece of ICE there sleeps.
+    private func hold(_ program: Program, at node: NodeID) -> Int {
+        let there = state.run?.ice.filter { $0.position == node } ?? []
+        return there.map { hold(program, $0.kind) }.max() ?? hold(program, .sentry)
+    }
+
+    /// Ticks a Lull lasts.
+    private func hold(_ program: Program, _ kind: Scenario.IceKind) -> Int {
+        var ticks = (kind == .black ? Balance.blackSleep : Balance.sentrySleep) + (has(.lullaby) ? 2 : 0)
+        if program.mask == .drift { ticks -= Balance.driftSleep }
+        if program.delivery == .relay { ticks -= Balance.relaySleep }
+        return max(1, ticks)
+    }
+
+    /// The program as it looks right after it was loaded into memory.
+    private func prepared(_ program: Program, at node: NodeID) -> Running {
+        var work = switch program.payload {
+        case .breaker: Double(Balance.breakerWork - (has(.nimble) ? Balance.nimbleSaves : 0))
+        case .leech: Double(holdsRecord(node) ? Balance.recordWork : Balance.leechWork)
+        case .lull: 0.0
         }
+        if program.mask == .drift { work *= Balance.driftFactor }
+        if program.delivery == .relay, program.payload != .lull { work += Double(Balance.relayWork) }
+        let isLocked = (state.run?.locks[node] ?? 0) > 0
+        let waits = program.payload == .lull || (program.payload == .leech && isLocked)
+        let amount = Int((work * Double(Running.unit)).rounded(.up))
+        return Running(program: program, node: node, stage: waits ? .waiting : .working, work: amount, left: amount,
+                       range: program.delivery == .delayed ? nil : reach(of: program, at: node))
+    }
+
+    /// Loads a program into memory. That takes the tick in which it also starts to work.
+    private mutating func start(_ program: Program, at node: NodeID, _ events: inout [Event]) {
+        let item = prepared(program, at: node)
+        state.run?.running.append(item)
+        events.append(.started(program, at: node))
+        // Sleep comes first, so the ICE cannot walk away while you aim.
+        if program.payload == .lull, program.delivery != .delayed { sing(item.id, &events) }
+        pass(1, &events)
         checkTrace(&events)
     }
 
-    private mutating func fire(_ program: Program, at node: NodeID, _ events: inout [Event]) {
-        guard state.run != nil else { return }
-        let holder = scenario.identities.first { $0.id == state.badge }
-        let price = forecast(program, at: node, badgeHolds: holder?.holds ?? false)
-        events.append(.fired(program, at: node))
-        make(noise: price.noise, at: node, &events)
-        if price.dependsOnBadge, let holder, !holder.holds, state.flagged.insert(holder.id).inserted {
-            events.append(.badgeFlagged(holder.id))
+    private mutating func stop(_ id: Int, _ events: inout [Event]) {
+        guard let item = remove(id) else { return }
+        events.append(.stopped(item.program, at: item.node))
+        guard item.stage == .holding, let run = state.run else { return }
+        for index in run.ice.indices where run.ice[index].position == item.node && !run.ice[index].isAwake && !run.ice[index].isReporting {
+            state.run!.ice[index].idleTicks = 0
+            events.append(.iceWoke(run.ice[index].id))
         }
+    }
 
-        switch program.payload {
-        case .breaker:
-            let left = max(0, (state.run?.locks[node] ?? 0) - 1)
-            state.run?.locks[node] = left
-            events.append(left == 0 ? .unlocked(node) : .lockWeakened(node, left: left))
-        case .leech:
+    @discardableResult
+    private mutating func remove(_ id: Int) -> Running? {
+        guard let index = state.run?.running.firstIndex(where: { $0.id == id }) else { return nil }
+        return state.run?.running.remove(at: index)
+    }
+
+    /// One tick of computing for everything in memory.
+    private mutating func compute(_ events: inout [Event]) {
+        guard let run = state.run else { return }
+        let share = run.share(of: state.hardware.cores)
+        for item in run.running {
+            guard let index = state.run?.running.firstIndex(where: { $0.id == item.id }) else { continue }
+            let isLocked = (state.run!.locks[item.node] ?? 0) > 0
+            switch item.stage {
+            case .holding:
+                state.run!.running[index].left -= Running.unit
+                if state.run!.running[index].left <= 0 {
+                    remove(item.id)
+                    events.append(.faded(item.program, at: item.node))
+                }
+            case .waiting:
+                guard item.program.payload == .leech else { continue }
+                if !isLocked { state.run!.running[index].stage = .working }
+                else if !state.run!.isBreaking(item.node) { fizzle(item, &events) }
+            case .working:
+                state.run!.running[index].left -= share
+                while let now = state.run?.running.first(where: { $0.id == item.id }), now.left <= 0 { produce(now, &events) }
+            }
+        }
+    }
+
+    private mutating func fizzle(_ item: Running, _ events: inout [Event]) {
+        remove(item.id)
+        events.append(.fizzled(item.program, at: item.node))
+    }
+
+    /// A Breaker or Leech has done its work. A Breaker goes on if there is another lock.
+    private mutating func produce(_ item: Running, _ events: inout [Event]) {
+        let node = item.node
+        let locks = state.run?.locks[node] ?? 0
+        let isUseful = item.program.payload == .breaker
+            ? locks > 0 : locks == 0 && (holdsRecord(node) || !documents(at: node).isEmpty)
+        // The ICE may have learned to block it since it was started.
+        guard isUseful, state.familiarity(item.program) != .blocked else { return fizzle(item, &events) }
+        announce(item.program, at: node, &events)
+
+        if item.program.payload == .breaker {
+            state.run?.locks[node] = locks - 1
+            events.append(locks == 1 ? .unlocked(node) : .lockWeakened(node, left: locks - 1))
+        } else {
             if holdsRecord(node) {
                 state.run?.hasRecord = true
                 events.append(.recordTaken)
             }
             add(documents(at: node).map(\.id), &events)
-        case .lull:
-            for index in state.run!.ice.indices where state.run!.ice[index].position == node {
-                let ice = state.run!.ice[index]
-                let ticks = (ice.kind == .black ? Balance.blackSleep : Balance.sentrySleep) + (has(.lullaby) ? 2 : 0)
-                state.run!.ice[index].idleTicks = ticks
-                state.run!.ice[index].isReporting = false
-                events.append(.iceSlept(ice.id, ticks: ticks))
-            }
         }
-        learn(program, &events)
+        learn(item.program, &events)
+        if item.program.payload == .breaker, locks > 1, let index = state.run?.running.firstIndex(where: { $0.id == item.id }) {
+            state.run!.running[index].left += item.work
+        } else {
+            remove(item.id)
+        }
+    }
+
+    /// A Lull starts to hold its node: ICE there falls asleep, and nothing there is heard.
+    private mutating func sing(_ id: Int, _ events: inout [Event]) {
+        guard let index = state.run?.running.firstIndex(where: { $0.id == id }) else { return }
+        let item = state.run!.running[index]
+        guard state.familiarity(item.program) != .blocked else { return fizzle(item, &events) }
+        state.run!.running[index].stage = .holding
+        state.run!.running[index].left = hold(item.program, at: item.node) * Running.unit
+        announce(item.program, at: item.node, &events)
+        for index in state.run!.ice.indices where state.run!.ice[index].position == item.node {
+            let ice = state.run!.ice[index], ticks = hold(item.program, ice.kind)
+            state.run!.ice[index].idleTicks = ticks
+            state.run!.ice[index].isReporting = false
+            events.append(.iceSlept(ice.id, ticks: ticks))
+        }
+        learn(item.program, &events)
+    }
+
+    /// Every result makes noise, and shows the badge if there is one.
+    private mutating func announce(_ program: Program, at node: NodeID, _ events: inout [Event]) {
+        let holder = scenario.identities.first { $0.id == state.badge }
+        let noise = noise(of: program, at: node, badgeHolds: holder?.holds ?? false)
+        events.append(.fired(program, at: node))
+        make(noise: noise.amount, at: node, &events)
+        if noise.showsBadge, let holder, !holder.holds, state.flagged.insert(holder.id).inserted {
+            events.append(.badgeFlagged(holder.id))
+        }
     }
 
     private mutating func learn(_ program: Program, _ events: inout [Event]) {
@@ -408,14 +561,19 @@ public struct Game: Sendable {
         for _ in 0..<ticks where state.phase == .run { tick(&events) }
     }
 
+    /// Whether this tick adds to the trace all by itself.
+    public func leavesTrace(_ tick: Int) -> Bool {
+        tick.isMultiple(of: Balance.ticksPerTrace) && !(has(.coldHands) && tick <= 8)
+    }
+
     private mutating func tick(_ events: inout [Event]) {
         guard var run = state.run else { return }
         run.tick += 1
-        if !(has(.coldHands) && run.tick <= 8) { run.trace += Balance.tracePerTick }
+        if leavesTrace(run.tick) { run.trace += 1 }
         state.run = run
         events.append(.ticked(run.tick))
 
-        fireCharges(&events)
+        compute(&events)
         moveIce(&events)
         springTraps(&events)
         checkContact(&events)
@@ -423,33 +581,10 @@ public struct Game: Sendable {
         closeExits(&events)
     }
 
-    private mutating func fireCharges(_ events: inout [Event]) {
-        guard let run = state.run else { return }
-        let due = run.charges.filter { ($0.firesAt ?? .max) <= run.tick }
-        state.run?.charges.removeAll { ($0.firesAt ?? .max) <= run.tick }
-        for charge in due {
-            let locked = (state.run?.locks[charge.node] ?? 0) > 0
-            let useful = charge.program.payload == .breaker
-                ? locked : !locked && (holdsRecord(charge.node) || !documents(at: charge.node).isEmpty)
-            // The ICE may have learned to block it since it was planted.
-            if useful && state.familiarity(charge.program) != .blocked {
-                fire(charge.program, at: charge.node, &events)
-            } else {
-                events.append(.fizzled(charge.program, at: charge.node))
-            }
-        }
-    }
-
     private mutating func springTraps(_ events: inout [Event]) {
         guard let run = state.run else { return }
-        for charge in run.charges where charge.firesAt == nil {
-            guard run.ice.contains(where: { $0.position == charge.node && $0.isAwake }) else { continue }
-            state.run?.charges.removeAll { $0 == charge }
-            if state.familiarity(charge.program) == .blocked {
-                events.append(.fizzled(charge.program, at: charge.node))
-            } else {
-                fire(charge.program, at: charge.node, &events)
-            }
+        for item in run.running where item.stage == .waiting && item.program.payload == .lull {
+            if run.ice.contains(where: { $0.position == item.node && $0.isAwake }) { sing(item.id, &events) }
         }
     }
 
@@ -499,7 +634,7 @@ public struct Game: Sendable {
         guard noise > 0, state.run != nil else { return }
         state.run!.trace += noise
         events.append(.noise(noise, at: node))
-        guard noise >= Balance.audibleNoise else { return }
+        guard noise >= Balance.audibleNoise, !state.run!.isQuiet(node) else { return }
         for index in state.run!.ice.indices {
             let ice = state.run!.ice[index]
             guard ice.kind == .sentry, ice.isAwake, scenario.hops(from: ice.position, to: node) <= Balance.hearingRange

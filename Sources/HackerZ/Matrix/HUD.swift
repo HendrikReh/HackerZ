@@ -1,33 +1,44 @@
 import HackerZCore
 import SwiftUI
 
-/// Trace on top, the current node and what happened on the right, your programs below.
-/// The left stays free: both exits are there.
+/// Trace on top, your programs below, and in between the widgets. The network keeps the middle.
 struct HUD: View {
     let session: Session
+    private var board: WidgetBoard { session.widgets }
 
     var body: some View {
-        VStack(spacing: 0) {
-            TraceBar(trace: session.shownTrace, isLockedDown: session.state.run?.isLockedDown == true && session.shownTrace >= 100, label: status)
-            Spacer()
-            HStack {
-                Spacer()
-                VStack(spacing: 10) {
-                    NodePanel(session: session)
-                    LogPanel(lines: session.lines)
+        VStack(spacing: 10) {
+            TraceBar(trace: session.shownTrace, isLockedDown: session.state.run?.isLockedDown == true && session.shownTrace >= 100,
+                     label: status, board: board)
+            GeometryReader { space in
+                FreeLayout {
+                    if !board.isCleared {
+                        ForEach(Widget.allCases) { widget in
+                            if board.isShown(widget) { view(of: widget) }
+                        }
+                    }
                 }
-                .frame(width: 330)
+                .coordinateSpace(.named(WidgetBoard.space))
+                .onChange(of: space.size, initial: true) { _, size in board.area = size }
             }
             if let problem = session.saveProblem {
-                Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.red).padding(.top, 8)
+                Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.red)
             }
-            if let objection = session.objection {
-                Text(objection).foregroundStyle(Theme.amber).padding(.top, 8)
-                    .accessibilityAddTraits(.updatesFrequently)
-            }
-            DeckBar(session: session).padding(.top, 10)
+            DeckBar(session: session)
         }
         .padding(14)
+    }
+
+    @ViewBuilder private func view(of widget: Widget) -> some View {
+        switch widget {
+        case .goal: GoalWidget(session: session)
+        case .map: MapWidget(session: session)
+        case .next: NextWidget(session: session)
+        case .system: SystemWidget(session: session)
+        case .here: HereWidget(session: session)
+        case .knowledge: KnowledgeWidget(session: session)
+        case .log: LogWidget(session: session)
+        }
     }
 
     private var status: String {
@@ -39,8 +50,22 @@ private struct TraceBar: View {
     let trace: Int
     let isLockedDown: Bool
     let label: String
+    let board: WidgetBoard
 
     var body: some View {
+        HStack(spacing: 10) {
+            bar
+            Menu("Widgets") {
+                WidgetToggles(board: board)
+                Divider()
+                Toggle("Clear the View", isOn: Binding(get: { board.isCleared }, set: { board.isCleared = $0 }))
+            }
+            .menuStyle(.button).buttonStyle(NeonButton(color: Theme.dim)).fixedSize()
+            .help("Show, hide or put back. H clears the view.")
+        }
+    }
+
+    private var bar: some View {
         HStack(spacing: 14) {
             Text(isLockedDown ? "LOCKDOWN" : "TRACE").font(Theme.heading).kerning(2)
             GeometryReader { space in
@@ -65,35 +90,50 @@ private struct TraceBar: View {
     private var color: Color { trace >= 75 ? Theme.red : trace >= 45 ? Theme.amber : Theme.cyan }
 }
 
-private struct NodePanel: View {
+private struct HereWidget: View {
     let session: Session
     @State private var phrase = ""
     @FocusState private var isTyping: Bool
 
     var body: some View {
         if let run = session.state.run, let node = session.scenario.node(run.position) {
-            Panel(title: node.name, accent: MatrixScene.color(of: node.id, in: session.game)) {
-                Text(node.blurb).font(.system(size: 13, design: .serif)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-                if session.game.objection(to: .say("")) == nil { vaultDoor }
-                HStack(spacing: 8) {
-                    if session.game.objection(to: .jackOut) == nil {
-                        Button("Jack Out") { session.perform(.jackOut) }.buttonStyle(NeonButton(color: Theme.green)).help("J")
+            WidgetFrame(widget: .here, board: session.widgets, title: node.name, accent: MatrixScene.color(of: node.id, in: session.game)) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(node.blurb).font(.system(size: 13, design: .serif)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                    if session.game.objection(to: .say("")) == nil { vaultDoor }
+                    if session.game.holdsRecord(node.id) {
+                        Text("Record 026 is right here. It takes a Leech to copy it.").font(Theme.small).foregroundStyle(Theme.violet)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    if session.game.objection(to: .browse) == nil {
-                        Button("Read Files") { session.perform(.browse) }.buttonStyle(NeonButton())
-                            .help("B: \(Balance.browseTime) ticks, +\(Balance.browseNoise)% noise")
+                    if canLeave || canRead {
+                        HStack(spacing: 8) {
+                            if canLeave {
+                                Button("Jack Out") { session.perform(.jackOut) }.buttonStyle(NeonButton(color: Theme.green)).help("J")
+                            }
+                            if canRead {
+                                Button("Read Files") { session.perform(.browse) }.buttonStyle(NeonButton())
+                                    .help("B: \(Balance.browseTime) ticks, +\(Balance.browseNoise)% noise")
+                            }
+                        }
                     }
-                    Button("Wait") { session.perform(.wait) }.buttonStyle(NeonButton(color: Theme.dim)).help("Space: 1 tick")
-                    Button("Files") { session.showsFiles = true }.buttonStyle(NeonButton(color: Theme.dim)).help("F: read what you have, takes no time")
+                    if session.isWaitingOn {
+                        Button("Stop Waiting") { session.waitForNews() }.buttonStyle(NeonButton(color: Theme.amber)).help("Any key")
+                    } else {
+                        HStack(spacing: 8) {
+                            Button("Wait") { session.perform(.wait) }.help("Space: 1 tick")
+                            Button("Wait On") { session.waitForNews() }.help("W: until something happens or ICE comes close")
+                            Button("Files") { session.showsFiles = true }.help("F: read what you have, takes no time")
+                        }
+                        .buttonStyle(NeonButton(color: Theme.dim))
+                    }
                 }
-                if session.game.holdsRecord(node.id) {
-                    Text("Record 026 is right here. It takes a Leech to copy it.").font(Theme.small).foregroundStyle(Theme.violet)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                .disabled(session.isPlayingOut && !session.isWaitingOn)
             }
-            .disabled(session.isPlayingOut)
         }
     }
+
+    private var canLeave: Bool { session.game.objection(to: .jackOut) == nil }
+    private var canRead: Bool { session.game.objection(to: .browse) == nil }
 
     private var vaultDoor: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -118,22 +158,22 @@ private struct NodePanel: View {
     }
 }
 
-private struct LogPanel: View {
-    let lines: [Session.Line]
+private struct LogWidget: View {
+    let session: Session
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(lines.suffix(7)) { line in
-                Text(line.text).font(Theme.small).foregroundStyle(line.color)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .opacity(line.id == lines.last?.id ? 1 : 0.8)
+        let lines = session.lines
+        WidgetFrame(widget: .log, board: session.widgets) {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(lines.suffix(7)) { line in
+                    Text(line.text).font(Theme.small).foregroundStyle(line.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .opacity(line.id == lines.last?.id ? 1 : 0.8)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Theme.panel.opacity(0.8))
-        .overlay { Rectangle().strokeBorder(Theme.line, lineWidth: 1) }
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -147,15 +187,20 @@ private struct DeckBar: View {
             }
             ForEach(Array(session.state.deck.enumerated()), id: \.element.id) { index, program in
                 ProgramCard(program: program, number: index + 1, level: session.state.familiarity(program),
-                            isArmed: session.armed == program.id) { session.arm(program.id) }
+                            isArmed: session.armed == program.id, isRunning: isRunning(program),
+                            lacksMemory: program.footprint > session.state.hardware.memory - session.game.memoryUsed) { session.arm(program.id) }
             }
             Spacer(minLength: 0)
-            Text(hint).font(Theme.small).foregroundStyle(Theme.dim).multilineTextAlignment(.trailing)
+            Text(session.objection ?? hint).font(Theme.small).foregroundStyle(session.objection == nil ? Theme.dim : Theme.amber)
+                .multilineTextAlignment(.trailing)
+                .accessibilityAddTraits(.updatesFrequently)
                 .padding(6).background(Theme.background.opacity(0.7))
         }
         .disabled(session.isPlayingOut)
         .frame(minHeight: 58)
     }
+
+    private func isRunning(_ program: Program) -> Bool { session.state.run?.running.contains { $0.id == program.id } == true }
 
     private var hint: String {
         if session.armed == nil { return "Click a node to go there, or arrows and ↩.\nDrag to look around, C goes back." }
@@ -168,6 +213,8 @@ private struct ProgramCard: View {
     let number: Int
     let level: Familiarity
     let isArmed: Bool
+    let isRunning: Bool
+    let lacksMemory: Bool
     let arm: () -> Void
 
     var body: some View {
@@ -177,7 +224,7 @@ private struct ProgramCard: View {
                 Image(systemName: Part(program.payload).symbol).font(.system(size: 16))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(program.name).font(Theme.heading)
-                    Text(level.label).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(isArmed ? Theme.background : level.color)
+                    Text(status.text).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(isArmed ? Theme.background : status.color)
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 9)
@@ -187,8 +234,15 @@ private struct ProgramCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(program.name), ICE: \(level.label)")
+        .accessibilityLabel("\(program.name), \(status.text)")
         .accessibilityAddTraits(isArmed ? .isSelected : [])
-        .help(program.parts.map { "\($0.name): \($0.explanation)" }.joined(separator: "\n"))
+        .help((program.parts.map { "\($0.name): \($0.explanation)" } + ["Takes up \(program.footprint) memory while it runs."]).joined(separator: "\n"))
+    }
+
+    private var status: (text: String, color: Color) {
+        if isRunning { return ("running", program.payload.color) }
+        if level == .blocked { return (level.label, level.color) }
+        if lacksMemory { return ("needs \(program.footprint) memory", Theme.dim) }
+        return (level == .unknown ? "not known" : level.label, level.color)
     }
 }

@@ -16,6 +16,8 @@ final class MatrixScene {
     @ObservationIgnored var reducesMotion = false
     @ObservationIgnored let root = Entity()
     @ObservationIgnored let mood = Glow.Mood()
+    /// True at the desk. The 3D view stays, but with nothing in it RealityKit draws nothing.
+    @ObservationIgnored var isResting = false { didSet { root.isEnabled = !isResting } }
 
     @ObservationIgnored private let scenario: Scenario
     @ObservationIgnored private let camera = PerspectiveCamera()
@@ -26,7 +28,8 @@ final class MatrixScene {
     @ObservationIgnored private var links: [(edge: Scenario.Edge, entity: ModelEntity)] = []
     @ObservationIgnored private var ice: [String: Entity] = [:]
     @ObservationIgnored private var steps: [String: ModelEntity] = [:]
-    @ObservationIgnored private var charges: [Entity] = []
+    /// A small light for every running program, at the node it works on.
+    @ObservationIgnored private var lamps: [Entity] = []
     @ObservationIgnored private var you: Entity?
     @ObservationIgnored private var record: Entity?
     @ObservationIgnored private var echo: Entity?
@@ -276,11 +279,13 @@ final class MatrixScene {
         }
         icePositions = ice.mapValues(\.position)
 
-        for charge in charges { charge.removeFromParent() }
-        charges = run.charges.map { charge in
-            let lamp = ModelEntity(mesh: .generateBox(size: 0.24), materials: [paint(Theme.amber)])
-            lamp.position = position(charge.node) + [0.9, 0.7, 0.4]
+        for lamp in lamps { lamp.removeFromParent() }
+        spinners.removeAll { spinner in lamps.contains(spinner.part) }
+        lamps = run.running.enumerated().map { index, item in
+            let lamp = ModelEntity(mesh: .generateBox(size: 0.3), materials: [paint(item.program.payload.color, item.stage == .waiting ? 0.5 : 1)])
+            lamp.position = position(item.node) + [1.05, 0.3 + Float(index) * 0.45, 0.4]
             root.addChild(lamp)
+            if item.stage != .waiting { spinners.append((lamp, [0, 1, 0])) }
             return lamp
         }
 
@@ -330,13 +335,14 @@ final class MatrixScene {
         }
     }
 
+    /// Between the ends of the network. A bit high, so that the network keeps clear of the panel at the top right.
+    private static let middle: SIMD3<Float> = [0.9, -0.4, 0.6]
+
     /// Shows the whole network from afar, and follows the player when zoomed in.
     private func aim(at node: NodeID) {
         followed = node
         let closeness = min(1, max(0, (Viewpoint().distance - goal.distance) / 12))
-        // The middle lies low and to the right, because that is where the panels are.
-        let middle: SIMD3<Float> = [1.9, -1.6, 0.6]
-        goal.focus = mix(middle, position(node), t: 0.12 + 0.8 * closeness)
+        goal.focus = mix(Self.middle, position(node), t: 0.12 + 0.8 * closeness)
         if reducesMotion { jumpToGoal() }
     }
 
@@ -345,9 +351,15 @@ final class MatrixScene {
         isCameraPlaced = false
     }
 
-    func fit(_ size: CGSize) {
-        goal.fit(size)
-        view.fit(size)
+    /// Brings the whole network into the space that the widgets leave free.
+    func fit(_ size: CGSize, _ margins: (left: CGFloat, right: CGFloat)) {
+        var usual = Viewpoint(focus: Self.middle)
+        // Half a label sticks out on either side.
+        usual.fit(scenario.nodes.map { position($0.id) }, in: size, left: margins.left + 60, right: margins.right + 40)
+        goal.stretch = usual.stretch
+        goal.slide = usual.slide
+        view.stretch = usual.stretch
+        view.slide = usual.slide
         isCameraPlaced = false
     }
 
@@ -363,7 +375,7 @@ final class MatrixScene {
     }
 
     func recentre() {
-        goal = Viewpoint(stretch: goal.stretch)
+        goal = Viewpoint(stretch: goal.stretch, slide: goal.slide)
         if let followed { aim(at: followed) }
     }
 
@@ -390,9 +402,10 @@ final class MatrixScene {
             hideSteps()
             if let piece = ice[id] { glide(piece, to: place(of: id, at: node), 0.34) }
         case .ticked: await rest(0.2)
-        case .fired(let program, let node):
+        case .started(let program, let node):
             shoot(at: node, program.payload)
-            await rest(0.35)
+            await rest(0.3)
+        case .fired: await rest(0.25)
         case .noise(let noise, let node): ripple(at: node, size: 1 + Float(noise) / 7)
         case .recordTaken: await rest(0.7)
         case .echoReached, .relicFound, .lockdown: if case .lockdown = event { alarm = 1; alarmGoal = Self.lockdownRed }; await rest(0.9)
@@ -429,9 +442,8 @@ final class MatrixScene {
 
     private func shoot(at node: NodeID, _ payload: Payload) {
         guard let start = you?.position, !reducesMotion else { return }
-        let color = switch payload { case .breaker: Theme.amber; case .leech: Theme.green; case .lull: Theme.violet }
         for (index, size) in [0.16, 0.12, 0.08].enumerated() {
-            let spark = ModelEntity(mesh: .generateSphere(radius: Float(size)), materials: [paint(color)])
+            let spark = ModelEntity(mesh: .generateSphere(radius: Float(size)), materials: [paint(payload.color)])
             spark.position = start
             root.addChild(spark)
             var flight = Glide(entity: spark, from: start, to: position(node), length: 0.3)
@@ -456,6 +468,7 @@ final class MatrixScene {
 
     func update(_ delta: Float) {
         let delta = min(delta, 0.05)
+        guard !isResting else { return }
         if !reducesMotion {
             for (part, up) in spinners { part.orientation = simd_quatf(angle: delta * 0.7, axis: up) * part.orientation }
         }
@@ -496,7 +509,7 @@ final class MatrixScene {
         guard next != view || !isCameraPlaced else { return }
         view = next
         isCameraPlaced = true
-        camera.look(at: view.focus, from: view.eye, relativeTo: nil)
+        camera.look(at: view.center, from: view.eye, relativeTo: nil)
     }
 
     private func mix(_ a: SIMD3<Float>, _ b: SIMD3<Float>, t: Float) -> SIMD3<Float> { a + (b - a) * t }

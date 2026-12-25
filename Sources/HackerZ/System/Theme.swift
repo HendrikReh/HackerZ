@@ -41,7 +41,7 @@ extension Familiarity {
 }
 
 extension Part {
-    var name: String { rawValue.capitalized }
+    var name: String { word.capitalized }
 
     var symbol: String {
         switch self {
@@ -52,22 +52,32 @@ extension Part {
         case .mirror: "person.crop.rectangle"
         case .drift: "wind"
         case .direct: "arrow.right"
-        case .delayed: "timer"
+        case .delayed: "pin"
         case .relay: "arrow.triangle.swap"
         }
     }
 
     var explanation: String {
         switch self {
-        case .breaker: "Opens a lock, one level at a time."
-        case .leech: "Copies data. The only way to take the record."
-        case .lull: "Puts ICE to sleep at once, for a few ticks."
-        case .bare: "No mask. Fast and loud, and they learn the payload twice as quickly."
+        case .breaker: "Opens locks, one after the other. Hard work for the CPU."
+        case .leech: "Copies data. The only way to take the record. Can wait behind a Breaker."
+        case .lull: "Keeps a node quiet for a while: ICE there sleeps, and nobody hears your programs."
+        case .bare: "No mask. Loud, and they learn the payload twice as quickly."
         case .mirror: "Poses as staff. Needs a badge that holds. Useless where staff never go."
-        case .drift: "Less than half the noise, two ticks slower."
-        case .direct: "Works from next door. A Leech has to be on the spot."
-        case .delayed: "Plant it and walk away. A delayed Lull is a trap."
-        case .relay: "Reaches one node further, one tick slower."
+        case .drift: "Less than half the noise, half as much work again. Lulls end sooner."
+        case .direct: "From next door, and stops if you walk away. A Leech has to be on the spot."
+        case .delayed: "Keeps running when you walk away. A planted Lull waits for ICE."
+        case .relay: "Reaches one node further, for a little more work."
+        }
+    }
+}
+
+extension Payload {
+    var color: Color {
+        switch self {
+        case .breaker: Theme.amber
+        case .leech: Theme.green
+        case .lull: Theme.violet
         }
     }
 }

@@ -60,7 +60,7 @@ struct WorkbenchPanel: View {
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(draft.name).fontWeight(.bold)
-                Text(objection ?? "\(draft.size) memory").font(Theme.small).foregroundStyle(objection == nil ? Theme.dim : Theme.amber)
+                Text(objection ?? "Size \(draft.size), on disk and in memory").font(Theme.small).foregroundStyle(objection == nil ? Theme.dim : Theme.amber)
             }
             Spacer()
             Button("Build") { session.perform(action) }.buttonStyle(NeonButton()).disabled(objection != nil)
@@ -72,16 +72,18 @@ struct WorkbenchPanel: View {
     private var deck: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Your deck").font(Theme.small).foregroundStyle(Theme.dim)
+                Text("Your disk").font(Theme.small).foregroundStyle(Theme.dim)
                 Spacer()
-                Text("\(session.game.deckUsed) of \(session.game.deckMemory) memory").font(Theme.small).foregroundStyle(Theme.dim)
+                Text("\(session.game.diskUsed) of \(session.game.disk) used").font(Theme.small).foregroundStyle(Theme.dim)
             }
             HStack(spacing: 3) {
-                ForEach(0..<session.game.deckMemory, id: \.self) { slot in
-                    Rectangle().fill(slot < session.game.deckUsed ? Theme.cyan : Theme.line.opacity(0.5)).frame(height: 7)
+                ForEach(0..<session.game.disk, id: \.self) { slot in
+                    Rectangle().fill(slot < session.game.diskUsed ? Theme.cyan : Theme.line.opacity(0.5)).frame(height: 7)
                 }
             }
             .accessibilityHidden(true)
+            Text(machine).font(Theme.small).foregroundStyle(Theme.dim)
+                .help("The CPU does the work, one unit per core and tick. Memory limits what runs at the same time.")
             if session.state.deck.isEmpty {
                 Text("Empty. Whatever you had died with you, or was never built.").font(Theme.small).foregroundStyle(Theme.dim)
             }
@@ -90,7 +92,7 @@ struct WorkbenchPanel: View {
                     Image(systemName: Part(program.payload).symbol).frame(width: 18).foregroundStyle(Theme.cyan)
                     Text(program.name)
                     Spacer()
-                    Text(program.isGift ? "weighs nothing" : "\(program.size)").font(Theme.small).foregroundStyle(program.isGift ? Theme.violet : Theme.dim)
+                    Text(program.isGift ? "takes no space" : "\(program.size)").font(Theme.small).foregroundStyle(program.isGift ? Theme.violet : Theme.dim)
                     Button { session.perform(.scrap(program.id)) } label: { Image(systemName: "xmark").frame(width: 20, height: 20).contentShape(Rectangle()) }
                         .buttonStyle(.plain).foregroundStyle(Theme.dim)
                         .accessibilityLabel("Remove \(program.name)")
@@ -101,6 +103,12 @@ struct WorkbenchPanel: View {
                     .font(Theme.small).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    private var machine: String {
+        let hardware = session.state.hardware
+        func cores(_ count: Int) -> String { count == 0 ? "none" : count == 1 ? "1 core" : "\(count) cores" }
+        return "CPU \(cores(hardware.cores))   GPU \(cores(hardware.gpu))   Memory \(hardware.memory)"
     }
 
     private var hasMirror: Bool { mask == .mirror || session.state.deck.contains { $0.mask == .mirror } }

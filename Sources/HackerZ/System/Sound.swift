@@ -63,7 +63,8 @@ final class Sound {
         case .moved: note(.sine, 330, to: 440, 0.09, 0.14)
         case .ticked: note(.click, 1800, to: 1800, 0.015, 0.05)
         case .found: for (i, f) in [660.0, 880, 1320].enumerated() { note(.sine, f, to: f, 0.14, 0.1, after: Double(i) * 0.07) }
-        case .planted: note(.square, 220, to: 180, 0.08, 0.06)
+        case .started: note(.square, 220, to: 330, 0.08, 0.06)
+        case .stopped, .faded: note(.square, 260, to: 170, 0.1, 0.05)
         case .fired(let program, _):
             switch program.payload {
             case .breaker: note(.noise, 900, to: 120, 0.3, 0.22); note(.square, 110, to: 45, 0.3, 0.14)

@@ -21,25 +21,25 @@ public struct Player: Sendable {
     }
 
     /// Finds the quietest way to reach a goal and takes it. Never walks into ICE. False if there is no way.
-    /// - Parameter node: where the goal is, if it is a place. Makes the search look there first.
+    /// - Parameters:
+    ///   - node: where the goal is, if it is a place. Makes the search look there first.
+    ///   - work: ticks of computing that are still ahead, as far as anyone can tell.
+    ///   - isThorough: keeps apart situations that differ only in what the ICE has learned.
+    ///     Needed to prove that there is no way, and much slower.
     @discardableResult
     public mutating func reach(at node: NodeID? = nil, using allowed: (Action) -> Bool = { _ in true },
-                               saying phrase: String? = nil, limit: Int = 60_000, _ goal: (Game) -> Bool) -> Bool {
+                               saying phrase: String? = nil, work: (Game) -> Int = { _ in 0 },
+                               limit: Int = 60_000, isThorough: Bool = false, _ goal: (Game) -> Bool) -> Bool {
         if goal(game) { return true }
         struct Key: Hashable {
-            let position: NodeID, ice: [Ice], locks: [NodeID: Int], charges: [Charge], seen: [Part: Int]
+            let position: NodeID, ice: [Ice], locks: [NodeID: Int], running: [Running], seen: [Part: Int]
             let library: Int, hasRecord: Bool
-            init(_ state: GameState, _ run: Run) {
+            init(_ state: GameState, _ run: Run, _ isThorough: Bool) {
                 position = run.position
                 ice = run.ice
                 locks = run.locks
-                // Relative times, or waiting would never look like a repetition.
-                charges = run.charges.map { charge in
-                    var charge = charge
-                    charge.rebase(to: run.tick)
-                    return charge
-                }
-                seen = state.seen
+                running = run.running
+                seen = isThorough ? state.seen : [:]
                 library = state.library.count
                 hasRecord = run.hasRecord
             }
@@ -52,7 +52,7 @@ public struct Player: Sendable {
             guard let run = game.state.run else { return 0 }
             let ahead = node.map { game.scenario.hops(from: run.position, to: $0) } ?? 0
             // Time counts extra. People do not wait ten ticks to save one point of trace.
-            return run.trace + run.tick * 2 + ahead * 3
+            return run.trace + run.tick * 2 + (ahead + work(game)) * 3
         }
         let base = price(game)
         gaveUp = false
@@ -66,15 +66,16 @@ public struct Player: Sendable {
                 for action in path.reversed() { perform(action) }
                 return true
             }
-            guard current.state.phase == .run, let run = current.state.run, known.insert(Key(current.state, run)).inserted
+            guard current.state.phase == .run, let run = current.state.run, known.insert(Key(current.state, run, isThorough)).inserted
             else { continue }
             expanded += 1
             let spoken = phrase.map(Action.say).flatMap { current.objection(to: $0) == nil ? $0 : nil }
-            for action in current.options().filter(allowed) + [spoken].compactMap({ $0 }) {
+            for action in current.options().filter({ !$0.isStop && allowed($0) }) + [spoken].compactMap({ $0 }) {
                 var next = current
                 let events = next.apply(action)
                 let hurt = events.contains {
-                    switch $0 { case .caught, .flatlined, .lockdown, .badgeFlagged: true; default: false }
+                    // Nor does anyone sensible abandon a program halfway.
+                    switch $0 { case .caught, .flatlined, .lockdown, .badgeFlagged, .stopped, .fizzled: true; default: false }
                 }
                 if hurt { continue }
                 steps.append((next, action, index))
@@ -88,6 +89,11 @@ public struct Player: Sendable {
     }
 
     public var trace: Int { game.state.run?.trace ?? 0 }
+}
+
+extension Action {
+    /// Good players do not start what they are going to stop.
+    fileprivate var isStop: Bool { if case .stop = self { true } else { false } }
 }
 
 /// Ways to play Record 026.
@@ -125,14 +131,15 @@ extension Player {
     }
 
     /// Wears the porter's badge and talks to the vault. Only knows what it has read.
-    public mutating func stealQuietly() -> Bool {
+    public mutating func stealQuietly(limit: Int = 200_000) -> Bool {
         let day = game.state.day
         let needed = ["mailthread", "rosterweek"] + game.scenario.documents
             .filter { $0.id.hasPrefix("ticket") && $0.exists(on: day) }.map(\.id)
         guard needed.allSatisfy(game.state.library.contains) else { return false }
         perform(.wear("lindqvist"))
         for program in game.state.deck { perform(.scrap(program.id)) }
-        perform(.build(.breaker, .drift, .direct))
+        // Patrols cross the corridor too often to stand there and wait for the lock.
+        perform(.build(.breaker, .drift, .delayed))
         perform(.build(.leech, .drift, .direct))
         perform(.build(.lull, .drift, .direct))
         perform(.build(.lull, .bare, .direct))
@@ -140,7 +147,7 @@ extension Player {
         let vault = game.scenario.vault.node
         let direct = theft(open: ["cold"])
         let phrase = game.scenario.vault.phrase(on: day)
-        return reach(at: vault, using: direct, saying: phrase) { $0.state.run?.hasRecord == true }
+        return reach(at: vault, using: direct, saying: phrase, work: work(on: ["cold"]), limit: limit) { $0.state.run?.hasRecord == true }
             && reach(at: "dock", using: direct, isOut)
     }
 
@@ -163,7 +170,22 @@ extension Player {
         }
     }
 
-    public mutating func stealLoudly(limit: Int = 60_000) -> Bool {
+    /// What there is left to compute until the record is copied.
+    private func work(on locks: Set<NodeID>) -> (Game) -> Int {
+        { game in
+            guard let run = game.state.run, !run.hasRecord else { return 0 }
+            let left = game.ticksLeft
+            func ticks(_ payload: Payload, _ node: NodeID) -> Int {
+                if let item = run.running.first(where: { $0.program.payload == payload && $0.node == node }) { return left[item.id] ?? 0 }
+                guard let program = game.state.deck.first(where: { $0.payload == payload }) else { return 0 }
+                return game.forecast(program, at: node).time
+            }
+            let doors = locks.filter { (run.locks[$0] ?? 0) > 0 }.map { ticks(.breaker, $0) }.reduce(0, +)
+            return doors + ticks(.leech, game.scenario.recordNode)
+        }
+    }
+
+    public mutating func stealLoudly(limit: Int = 60_000, isThorough: Bool = false) -> Bool {
         for program in game.state.deck { perform(.scrap(program.id)) }
         perform(.build(.breaker, .bare, .direct))
         perform(.build(.leech, .bare, .direct))
@@ -171,7 +193,7 @@ extension Player {
         perform(.jackIn)
         let vault = game.scenario.vault.node
         let direct = theft(open: ["cold", vault])
-        return reach(at: vault, using: direct, limit: limit) { $0.state.run?.hasRecord == true }
+        return reach(at: vault, using: direct, work: work(on: ["cold", vault]), limit: limit, isThorough: isThorough) { $0.state.run?.hasRecord == true }
             && reach(at: "dock", using: direct, isOut)
     }
 
@@ -191,6 +213,7 @@ extension Player {
     public mutating func die() -> Bool {
         perform(.build(.breaker, .bare, .direct))
         perform(.build(.leech, .drift, .direct))
+        perform(.build(.lull, .bare, .direct))
         perform(.jackIn)
         guard reach(at: "cold", { $0.state.run?.position == "cold" }) else { return false }
         for _ in 0..<40 where game.state.phase == .run { perform(.wait) }

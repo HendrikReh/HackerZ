@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Home. Nothing here costs time, except sleeping.
 struct DeskView: View {
-    let session: Session
+    @Bindable var session: Session
 
     var body: some View {
         VStack(spacing: 12) {
@@ -21,6 +21,12 @@ struct DeskView: View {
             NewsTicker(news: session.scenario.news.filter { $0.day == newsDay }.map(\.text))
         }
         .padding(14)
+        .confirmationDialog("Jack in without a single program?", isPresented: $session.asksToGoUnarmed) {
+            Button("Jack In Anyway") { session.perform(.jackIn) }
+            Button("Stay at the Desk", role: .cancel) {}.keyboardShortcut(.defaultAction)
+        } message: {
+            Text("You can walk, read and leave. You can't open locks, stop ICE or take the record. Build programs at the workbench on the right.")
+        }
     }
 
     /// The last day that has news, for games that go on longer than the war.
@@ -39,7 +45,7 @@ struct DeskView: View {
             Button("Sleep a Day") { session.perform(.sleep) }
                 .buttonStyle(NeonButton())
                 .help("The ICE forgets a little overnight. The war does not wait.")
-            Button { session.perform(.jackIn) } label: { Label("Jack In to \(session.scenario.target)", systemImage: "bolt.horizontal") }
+            Button { session.jackIn() } label: { Label("Jack In to \(session.scenario.target)", systemImage: "bolt.horizontal") }
                 .buttonStyle(NeonButton(color: Theme.green))
                 .keyboardShortcut(.return, modifiers: .command)
                 .help("⌘↩")

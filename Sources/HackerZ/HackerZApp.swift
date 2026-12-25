@@ -16,7 +16,7 @@ struct HackerZApp: App {
                 case .failure(let error): ProblemView(message: "\(error)")
                 }
             }
-            .frame(minWidth: 1120, minHeight: 700)
+            .frame(minWidth: 1240, minHeight: 740)
             .preferredColorScheme(.dark)
         }
         .defaultSize(width: 1360, height: 850)
@@ -25,6 +25,10 @@ struct HackerZApp: App {
                 Button("New Game…") { launch.session?.asksForNewGame = true }
                     .keyboardShortcut("n")
                     .disabled(launch.session == nil)
+            }
+            CommandGroup(before: .toolbar) {
+                if let board = launch.session?.widgets { WidgetToggles(board: board) }
+                Divider()
             }
             CommandMenu("Sound") {
                 Toggle("Mute", isOn: $isMuted).keyboardShortcut("m", modifiers: [.command, .shift])
@@ -90,7 +94,9 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            Theme.background.ignoresSafeArea()
+            NetworkView(session: session)
+            // Covers the network.
+            if session.shownPhase != .run { Theme.background.ignoresSafeArea() }
             switch session.shownPhase {
             case .desk: DeskView(session: session)
             case .run: MatrixView(session: session)
