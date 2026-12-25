@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "HackerZ",
+  "project_id": "f66cef6a-39d6-432b-bff5-477ba547955b"
+}
