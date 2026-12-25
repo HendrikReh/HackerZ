@@ -1,0 +1,76 @@
+import Foundation
+import HackerZCore
+
+public enum ContentError: Error, CustomStringConvertible {
+    case missing(String)
+    case malformed(String, String)
+    case unplayable([String])
+
+    public var description: String {
+        switch self {
+        case .missing(let name): "Missing content: \(name)"
+        case .malformed(let name, let why): "Cannot read \(name): \(why)"
+        case .unplayable(let problems): "The contract cannot be played:\n" + problems.joined(separator: "\n")
+        }
+    }
+}
+
+public enum Contract {
+    /// Loads and checks a contract. `folder` replaces the built-in one, for trying out changes without a rebuild.
+    public static func record026(folder: URL? = nil) throws -> Scenario {
+        guard let root = folder ?? resource("Record026") else { throw ContentError.missing("Record026") }
+        let file = root.appending(path: "scenario.json")
+        var scenario: Scenario
+        do {
+            scenario = try JSONDecoder().decode(Scenario.self, from: Data(contentsOf: file))
+        } catch { throw ContentError.malformed("scenario.json", "\(error)") }
+
+        let texts = try FileManager.default.contentsOfDirectory(at: root.appending(path: "Documents"), includingPropertiesForKeys: nil)
+        scenario.documents = try texts.filter { $0.pathExtension == "md" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .map { try document(id: $0.deletingPathExtension().lastPathComponent, text: String(contentsOf: $0, encoding: .utf8)) }
+
+        let problems = scenario.problems()
+        guard problems.isEmpty else { throw ContentError.unplayable(problems) }
+        return scenario
+    }
+
+    /// Reads a text with a small header between two `---` lines.
+    static func document(id: String, text: String) throws -> Scenario.Document {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        guard lines.first == "---", let end = lines.dropFirst().firstIndex(of: "---") else {
+            throw ContentError.malformed(id, "no header")
+        }
+        var header: [String: String] = [:]
+        for line in lines[1..<end] {
+            guard let colon = line.firstIndex(of: ":") else { throw ContentError.malformed(id, "header line \"\(line)\"") }
+            header[String(line[..<colon])] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+        }
+        func field(_ key: String) throws -> String {
+            guard let value = header[key], !value.isEmpty else { throw ContentError.malformed(id, "no \(key)") }
+            return value
+        }
+        func day(_ key: String) throws -> Int? {
+            guard let value = header[key] else { return nil }
+            guard let number = Int(value) else { throw ContentError.malformed(id, "\(key) is not a number") }
+            return number
+        }
+        return try .init(id: id, title: field("title"), sender: field("from"), place: field("place"),
+                         fromDay: day("from-day") ?? 1, untilDay: day("until-day"),
+                         body: lines[(end + 1)...].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// `Bundle.module` stops the app if the bundle is not where the build left it, so look for it by hand.
+    static func resource(_ name: String) -> URL? {
+        let places = [Bundle.main.resourceURL, Bundle.main.bundleURL, Bundle(for: Marker.self).resourceURL,
+                      Bundle(for: Marker.self).bundleURL.deletingLastPathComponent()]
+        for place in places.compactMap({ $0 }) {
+            let bundle = place.appending(path: "HackerZ_HackerZContent.bundle")
+            for candidate in [bundle.appending(path: name), bundle.appending(path: "Contents/Resources/\(name)")]
+            where FileManager.default.fileExists(atPath: candidate.path) { return candidate }
+        }
+        return nil
+    }
+
+    private final class Marker {}
+}

@@ -1,0 +1,153 @@
+/// Everything that is saved. The scenario itself is not part of it.
+public struct GameState: Codable, Equatable, Sendable {
+    public enum Phase: String, Codable, Sendable {
+        /// At home: read, build, plan.
+        case desk
+        /// Inside the network.
+        case run
+        /// Dead. A memory has to go before the next copy wakes up.
+        case flatline
+        /// Out with the record. Someone gets it.
+        case verdict
+        case epilogue
+    }
+
+    public internal(set) var phase = Phase.desk
+    public internal(set) var day = 1
+    /// Z.01, Z.02 and so on.
+    public internal(set) var version = 1
+    public internal(set) var deck: [Program] = []
+    /// The staff badge that Mirror programs use.
+    public internal(set) var badge: String?
+    /// Badges the clinic has flagged today.
+    public internal(set) var flagged: Set<String> = []
+    /// Texts found so far, oldest first.
+    public internal(set) var library: [String] = []
+    public internal(set) var read: Set<String> = []
+    public internal(set) var memories: [String]
+    /// What the ICE has seen, per part. Outlives you.
+    public internal(set) var seen: [Part: Int] = [:]
+    /// Your last body, if nobody has reached it yet.
+    public internal(set) var echo: Echo?
+    public internal(set) var relicsTaken: Set<String> = []
+    public internal(set) var run: Run?
+    public internal(set) var ending: String?
+    public internal(set) var runs = 0
+    var nextProgram = 1
+    var random: SplitMix64
+
+    public func familiarity(_ part: Part) -> Familiarity { Familiarity(uses: seen[part] ?? 0) }
+    public func familiarity(_ program: Program) -> Familiarity { program.parts.map(familiarity).max() ?? .unknown }
+}
+
+/// What a dead copy leaves at the place where it died.
+public struct Echo: Codable, Equatable, Sendable {
+    public let node: NodeID
+    public let version: Int
+    public let memory: String?
+    public let programs: [Program]
+}
+
+public struct Run: Codable, Equatable, Sendable {
+    public internal(set) var position: NodeID
+    public internal(set) var tick = 0
+    public internal(set) var trace = 0
+    /// Remaining strength of every lock that is still closed.
+    public internal(set) var locks: [NodeID: Int]
+    public internal(set) var ice: [Ice]
+    public internal(set) var charges: [Charge] = []
+    public internal(set) var lockdownAt: Int?
+    public internal(set) var closedExits: Set<NodeID> = []
+    public internal(set) var visited: Set<NodeID>
+    public internal(set) var hasRecord = false
+
+    public var isLockedDown: Bool { lockdownAt != nil }
+}
+
+/// A program planted with a delay.
+public struct Charge: Codable, Hashable, Sendable {
+    public let program: Program
+    public let node: NodeID
+    /// `nil` for a Lull, which waits for ICE to walk into it.
+    public internal(set) var firesAt: Int?
+
+    /// Turns the due time into a countdown, to compare situations at different times.
+    public mutating func rebase(to tick: Int) { firesAt = firesAt.map { $0 - tick } }
+}
+
+public struct Ice: Codable, Hashable, Identifiable, Sendable {
+    public enum Mode: Codable, Hashable, Sendable {
+        case patrol
+        /// Heard something and is on its way to look.
+        case investigate(NodeID)
+        case search(ticksLeft: Int)
+        case hunt
+    }
+
+    public let id: String
+    public let kind: Scenario.IceKind
+    public internal(set) var position: NodeID
+    public internal(set) var loopIndex: Int
+    public internal(set) var mode = Mode.patrol
+    /// Asleep, or busy reporting you.
+    public internal(set) var idleTicks = 0
+    public internal(set) var isReporting = false
+    /// Counts up to its pace, then it moves.
+    var stride = 0
+
+    public var isAwake: Bool { idleTicks == 0 }
+}
+
+public enum Action: Codable, Equatable, Sendable {
+    // At the desk
+    case read(String)
+    case build(Payload, Mask, Delivery)
+    case scrap(Int)
+    case wear(String?)
+    case sleep
+    case jackIn
+    // Inside
+    case move(NodeID)
+    case wait
+    case browse
+    case use(Int, at: NodeID)
+    case say(String)
+    case jackOut
+    // Afterwards
+    case forget(String?)
+    case deliver(String)
+}
+
+/// What happened, in order. The app animates and narrates these.
+public enum Event: Equatable, Sendable {
+    case refused(String)
+    case found([String])
+    case dayPassed(Int)
+    case jackedIn(NodeID)
+    case jackedOut(NodeID, withRecord: Bool)
+    case moved(from: NodeID, to: NodeID)
+    case ticked(Int)
+    case noise(Int, at: NodeID)
+    case planted(Program, at: NodeID)
+    case fired(Program, at: NodeID)
+    case fizzled(Program, at: NodeID)
+    case lockWeakened(NodeID, left: Int)
+    case unlocked(NodeID)
+    case phraseRejected
+    case recordTaken
+    case learned(Part, Familiarity)
+    case badgeFlagged(String)
+    case iceMoved(String, from: NodeID, to: NodeID)
+    case iceSlept(String, ticks: Int)
+    case iceWoke(String)
+    case iceHeard(String, at: NodeID)
+    case caught(by: String)
+    case lockdown
+    case exitClosed(NodeID)
+    case flatlined(by: String, at: NodeID)
+    case echoReached(version: Int, memory: String?)
+    case echoLost(memory: String?)
+    case relicFound(String)
+    case rebooted(version: Int, lost: String?)
+    case ended(String)
+}

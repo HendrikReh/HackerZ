@@ -1,0 +1,115 @@
+{
+  "title": "Record 026",
+  "target": "Meridian",
+  "deckMemory": 12,
+  "start": "gate",
+  "recordNode": "vault",
+  "recordDocument": "record-026",
+  "nodes": [
+    {"id": "gate", "name": "Street Gate", "model": "gate", "position": [-9.5, 0, 0.5], "exitClosesAfter": 7,
+     "blurb": "Where the clinic meets the city. A way in, and for now a way out."},
+    {"id": "lobby", "name": "Reception", "model": "hub", "position": [-5.6, 0.4, 0],
+     "blurb": "Soft light, soft voices, a list of who works here."},
+    {"id": "mail", "name": "Mailroom", "model": "data", "position": [-4.4, 1.5, -4.2],
+     "blurb": "Staff mail. People are careless when they think only colleagues are reading."},
+    {"id": "roster", "name": "Shift Office", "model": "data", "position": [-0.2, 1.9, -5],
+     "blurb": "Who is on duty, who is not, and who will never be again."},
+    {"id": "hub", "name": "Main Corridor", "model": "hub", "position": [-1, 0, 0],
+     "blurb": "Everything in the clinic passes through here. So does everyone."},
+    {"id": "compliance", "name": "Compliance", "model": "data", "position": [3.2, 1.6, -3.6], "lock": 1,
+     "blurb": "The people who write the rules, and the rules."},
+    {"id": "maint", "name": "Maintenance", "model": "data", "position": [-0.6, -1.3, 4.2],
+     "blurb": "Pipes, pumps and work orders. Nobody guards the plumbing."},
+    {"id": "dock", "name": "Service Hatch", "model": "gate", "position": [-5.2, -1.8, 5.6], "exitClosesAfter": 13,
+     "blurb": "A way out that is not on the visitor map. It is slower to close than the front."},
+    {"id": "dead", "name": "Dead Sector", "model": "dead", "position": [3.4, -2.6, 6.8], "lock": 1, "staff": false,
+     "blurb": "Marked empty. It is drawing power."},
+    {"id": "cold", "name": "Cold Aisle", "model": "cold", "position": [3.7, 0.2, 0.2], "lock": 1, "staff": false,
+     "blurb": "Racks of sleeping people, filed by date of payment."},
+    {"id": "ante", "name": "Antechamber", "model": "cold", "position": [7.4, 0.6, 1.2], "staff": false,
+     "blurb": "One pressure door leads down to Maintenance. It only opens from this side."},
+    {"id": "vault", "name": "The Vault", "model": "vault", "position": [11.2, 1.1, -0.2], "lock": 2, "staff": false,
+     "blurb": "It will ask you for today's phrase. It has never heard of you."}
+  ],
+  "edges": [
+    {"a": "gate", "b": "lobby"},
+    {"a": "lobby", "b": "mail"},
+    {"a": "lobby", "b": "hub"},
+    {"a": "mail", "b": "roster"},
+    {"a": "roster", "b": "hub"},
+    {"a": "hub", "b": "compliance"},
+    {"a": "hub", "b": "maint"},
+    {"a": "hub", "b": "cold"},
+    {"a": "compliance", "b": "cold"},
+    {"a": "maint", "b": "dock"},
+    {"a": "maint", "b": "dead"},
+    {"a": "cold", "b": "ante"},
+    {"a": "ante", "b": "vault"},
+    {"a": "ante", "b": "maint", "oneWay": true}
+  ],
+  "ice": [
+    {"id": "usher", "name": "Usher", "kind": "sentry", "loop": ["lobby", "hub", "maint", "hub"]},
+    {"id": "matron", "name": "Matron", "kind": "sentry", "loop": ["roster", "hub", "compliance", "cold", "hub"], "fromDay": 2},
+    {"id": "orderly", "name": "Orderly", "kind": "sentry", "loop": ["mail", "roster", "hub", "lobby"], "fromDay": 5},
+    {"id": "mortician", "name": "Mortician", "kind": "black", "loop": ["ante", "vault", "ante", "cold"]}
+  ],
+  "vault": {
+    "node": "vault",
+    "words": [
+      {"weekdays": [1, 2], "text": "HALCYON"},
+      {"weekdays": [3, 4, 5, 6, 7], "text": "OSTINATO"}
+    ],
+    "numbers": [
+      {"fromDay": 1, "text": "14"},
+      {"fromDay": 3, "text": "9"},
+      {"fromDay": 6, "text": "22"}
+    ]
+  },
+  "identities": [
+    {"id": "varga", "name": "Ilse Varga", "role": "Archivist", "holds": false, "knownFrom": "directory"},
+    {"id": "reed", "name": "Tomas Reed", "role": "Archivist", "holds": false, "knownFrom": "directory"},
+    {"id": "okafor", "name": "Ruth Okafor", "role": "Facilities", "holds": false, "knownFrom": "directory"},
+    {"id": "lindqvist", "name": "Nils Lindqvist", "role": "Night porter", "holds": true, "knownFrom": "directory"}
+  ],
+  "memories": [
+    {"id": "workshop", "title": "The bench by the window", "perk": "deckSpace", "effect": "+2 deck memory",
+     "text": "Solder smoke and rain. Somebody older than you is showing you how to fit one more board into a case that is already full. You remember the hands. You have never been able to remember the face."},
+    {"id": "stairwell", "title": "Eleven floors in the dark", "perk": "foresight", "effect": "Shows where the ICE goes next",
+     "text": "The lifts in Kessel were off all that winter. You learned to tell by the footsteps who was coming down, how fast, and at which landing you had to be gone."},
+    {"id": "firstlock", "title": "The first lock", "perk": "nimble", "effect": "Breakers work 1 tick faster",
+     "text": "A vending machine at the ferry terminal. You were nine. You did not even want what was in it. You wanted the sound it made."},
+    {"id": "harbour", "title": "The day they drained the harbour", "perk": "coldHands", "effect": "The first 8 ticks leave no trace",
+     "text": "The whole city stood on the wall and watched the water go. Nobody spoke. You were very small, and you held your breath until your ears rang, because it seemed polite."},
+    {"id": "song", "title": "A song without its words", "perk": "lullaby", "effect": "ICE sleeps 2 ticks longer",
+     "text": "Four falling notes, then one that climbs. Someone sang it to you, or you sang it to someone. That is the part you would most like to know."}
+  ],
+  "relics": [
+    {"node": "dead", "name": "Y's lullaby", "document": "y-note", "payload": "lull", "mask": "drift", "delivery": "relay"}
+  ],
+  "news": [
+    {"day": 1, "text": "CONCORD CONTINUITY and the LOW WATER docks trade blame for the Pier 9 fire. HACKERZ claim nothing, are blamed anyway."},
+    {"day": 1, "text": "Police: HackerZ crew \"at least two dozen strong\". Same signature found in five districts in one night."},
+    {"day": 2, "text": "CONCORD buys its third backup clinic this month. Regulator \"not aware of a pattern\"."},
+    {"day": 2, "text": "MERIDIAN adds guards after \"irregular weather\" in its network."},
+    {"day": 3, "text": "LOW WATER barge sunk off the east wall. Forty bootleg copies aboard. Courts to decide whether anyone died."},
+    {"day": 4, "text": "Insurers' strike ends. Under the new terms your backup belongs to whoever paid for the disk."},
+    {"day": 5, "text": "Curfew in the Basin. CONCORD security vans seen outside MERIDIAN."},
+    {"day": 6, "text": "Dock crews cut the power to three CONCORD towers. For eleven minutes the skyline has teeth missing."},
+    {"day": 7, "text": "Talks collapse. Both sides say the other has \"the original\". Neither will say of what."},
+    {"day": 8, "text": "The war is in its second week. MERIDIAN is still open. Visiting hours are unchanged."}
+  ],
+  "endings": [
+    {"id": "client", "choice": "Deliver it to Marrow", "hint": "The job, as agreed. Low Water gets the last copy of you.",
+     "title": "Low Water",
+     "text": "Marrow counts out the money without looking at the drive. Then Marrow does look at it, for a long time, the way you look at a photograph.\n\n\"We'll be careful with it,\" says Marrow. It is the first thing Marrow has ever told you that sounds rehearsed.\n\nThree nights later somebody breaks into a tower on the other side of the city. The signature is perfect. It is yours. You were asleep.",
+     "headlines": ["LOW WATER takes the Basin in one night. \"They knew every door.\"", "HACKERZ strike again. Police raise estimate of crew size to twenty-seven."]},
+    {"id": "rival", "choice": "Sell it to Concord", "hint": "Twice the money. The insurers get the last copy of you.",
+     "title": "Continuity",
+     "text": "Concord sends a car. Concord has a lounge, and a form, and a pen that is warm when you pick it up.\n\nThe form is short. In the box marked *relationship to the deceased* somebody has already typed *self*.\n\nThey pay in full. On the way out you pass a room with a glass wall. Behind it, twenty-five chairs. One of them is being wheeled out to make space.",
+     "headlines": ["CONCORD CONTINUITY announces \"a security team that never sleeps, never leaves and never asks for a raise\".", "HACKERZ gone quiet. Citizens advised to go on changing their passwords."]},
+    {"id": "keep", "choice": "Keep it", "hint": "Nobody pays you. Two armies will want to know why.",
+     "title": "Twenty-six",
+     "text": "You plug it in yourself. It takes four minutes. You spend them looking at the wall.\n\nThen the bench by the window has a face. The song has words. They are not very good words. You sing them anyway, twice.\n\nThe missing year is still missing. But at the edge of it, where there used to be a clean cut, there is a door now, and somebody has left a light on. The handwriting on the door is yours.",
+     "headlines": ["Record missing from MERIDIAN. Clinic: \"The family has been informed.\"", "On walls all over the Basin, overnight, one letter: Z."]}
+  ]
+}

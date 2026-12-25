@@ -1,0 +1,177 @@
+import HackerZCore
+import SwiftUI
+
+enum Theme {
+    static let background = Color(red: 0.012, green: 0.02, blue: 0.04)
+    static let panel = Color(red: 0.03, green: 0.055, blue: 0.085)
+    static let line = Color(red: 0.13, green: 0.3, blue: 0.38)
+    static let text = Color(red: 0.82, green: 0.91, blue: 0.95)
+    static let dim = Color(red: 0.52, green: 0.66, blue: 0.73)
+    static let cyan = Color(red: 0.25, green: 0.88, blue: 1)
+    static let amber = Color(red: 1, green: 0.72, blue: 0.25)
+    static let red = Color(red: 1, green: 0.36, blue: 0.34)
+    static let green = Color(red: 0.42, green: 0.95, blue: 0.62)
+    static let violet = Color(red: 0.77, green: 0.6, blue: 1)
+
+    static let body = Font.system(size: 13, design: .monospaced)
+    static let small = Font.system(size: 11.5, design: .monospaced)
+    static let heading = Font.system(size: 12, weight: .semibold, design: .monospaced)
+    static let title = Font.system(size: 20, weight: .bold, design: .monospaced)
+    static let prose = Font.system(size: 14.5, design: .serif)
+}
+
+extension Familiarity {
+    var color: Color {
+        switch self {
+        case .unknown: Theme.green
+        case .noted: Theme.amber
+        case .profiled: Theme.red
+        case .blocked: Theme.dim
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .unknown: "unknown"
+        case .noted: "noted ×1.5"
+        case .profiled: "profiled ×2.25"
+        case .blocked: "blocked"
+        }
+    }
+}
+
+extension Part {
+    var name: String { rawValue.capitalized }
+
+    var symbol: String {
+        switch self {
+        case .breaker: "hammer"
+        case .leech: "drop"
+        case .lull: "moon.zzz"
+        case .bare: "eye"
+        case .mirror: "person.crop.rectangle"
+        case .drift: "wind"
+        case .direct: "arrow.right"
+        case .delayed: "timer"
+        case .relay: "arrow.triangle.swap"
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .breaker: "Opens a lock, one level at a time."
+        case .leech: "Copies data. The only way to take the record."
+        case .lull: "Puts ICE to sleep at once, for a few ticks."
+        case .bare: "No mask. Fast and loud, and they learn the payload twice as quickly."
+        case .mirror: "Poses as staff. Needs a badge that holds. Useless where staff never go."
+        case .drift: "Less than half the noise, two ticks slower."
+        case .direct: "Works from next door. A Leech has to be on the spot."
+        case .delayed: "Plant it and walk away. A delayed Lull is a trap."
+        case .relay: "Reaches one node further, one tick slower."
+        }
+    }
+}
+
+extension Program {
+    var name: String {
+        [mask == .bare ? nil : Part(mask).name, delivery == .direct ? nil : Part(delivery).name, Part(payload).name]
+            .compactMap { $0 }.joined(separator: " ")
+    }
+}
+
+/// A framed area with a heading.
+struct Panel<Content: View>: View {
+    let title: String
+    var accent = Theme.cyan
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title.uppercased()).font(Theme.heading).kerning(1.5).foregroundStyle(accent)
+                .accessibilityAddTraits(.isHeader)
+            content
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.panel.opacity(0.92))
+        .overlay(alignment: .topLeading) { Rectangle().fill(accent).frame(width: 26, height: 2) }
+        .overlay { Rectangle().strokeBorder(Theme.line, lineWidth: 1) }
+    }
+}
+
+struct NeonButton: ButtonStyle {
+    var color = Theme.cyan
+    var isLarge = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(isLarge ? .system(size: 16, weight: .bold, design: .monospaced) : Theme.heading)
+            .padding(.horizontal, isLarge ? 22 : 12)
+            .padding(.vertical, isLarge ? 11 : 7)
+            .foregroundStyle(isEnabled ? (configuration.isPressed ? Theme.background : color) : Theme.dim.opacity(0.7))
+            .background(configuration.isPressed ? color : color.opacity(isEnabled ? 0.12 : 0.03))
+            .overlay { Rectangle().strokeBorder(isEnabled ? color.opacity(0.8) : Theme.line.opacity(0.6), lineWidth: 1) }
+            .contentShape(Rectangle())
+    }
+}
+
+/// The small part of Markdown the documents use: paragraphs, lists and tables, with bold and italics.
+struct Prose: View {
+    let text: String
+
+    private enum Block { case paragraph(String), item(String, String), table([[String]]) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+                switch block {
+                case .paragraph(let text): Text(inline(text)).fixedSize(horizontal: false, vertical: true)
+                case .item(let mark, let text):
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(mark).foregroundStyle(Theme.cyan)
+                        Text(inline(text)).fixedSize(horizontal: false, vertical: true)
+                    }
+                case .table(let rows):
+                    Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 6) {
+                        ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                            GridRow { ForEach(Array(row.enumerated()), id: \.offset) { _, cell in Text(inline(cell)) } }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+        .font(Theme.prose)
+        .lineSpacing(4)
+        .textSelection(.enabled)
+    }
+
+    private func inline(_ text: String) -> AttributedString {
+        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
+    }
+
+    private var blocks: [Block] {
+        text.components(separatedBy: "\n\n").flatMap { chunk -> [Block] in
+            let lines = chunk.split(separator: "\n").map(String.init)
+            if lines.first?.hasPrefix("|") == true {
+                let rows = lines.filter { !$0.contains("---") }.map { line in
+                    line.split(separator: "|", omittingEmptySubsequences: false).dropFirst().dropLast()
+                        .map { $0.trimmingCharacters(in: .whitespaces) }
+                }
+                return [.table(rows)]
+            }
+            return lines.reduce(into: []) { result, line in
+                if line.hasPrefix("- ") {
+                    result.append(.item("–", String(line.dropFirst(2))))
+                } else if let match = line.prefixMatch(of: #/(\d+)\.\s/#) {
+                    result.append(.item("\(match.1).", String(line[match.range.upperBound...])))
+                } else if case .paragraph(let before) = result.last {
+                    result[result.count - 1] = .paragraph(before + " " + line)
+                } else {
+                    result.append(.paragraph(line))
+                }
+            }
+        }
+    }
+}
