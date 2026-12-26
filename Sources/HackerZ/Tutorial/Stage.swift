@@ -40,6 +40,7 @@ final class Stage {
     /// From the tutorial into the real thing.
     func playForReal() {
         practice = nil
+        main.sound.voice.hush()
         if hasOpenGame { main.continueGame() } else { main.newGame() }
     }
 

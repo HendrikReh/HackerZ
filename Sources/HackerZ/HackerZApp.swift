@@ -6,6 +6,7 @@ import SwiftUI
 struct HackerZApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var launch = Launch()
+    @State private var showsAbout = false
     @AppStorage("mute") private var isMuted = false
     @AppStorage(Voice.modeKey) private var voiceMode = Voice.Mode.spoken
     @AppStorage(Voice.speakerKey) private var speaker = Voice.Speaker.heart
@@ -15,7 +16,7 @@ struct HackerZApp: App {
             Group {
                 switch launch.result {
                 case .success(let stage):
-                    RootView(stage: stage, session: stage.session).environment(stage)
+                    RootView(stage: stage, session: stage.session, showsAbout: $showsAbout).environment(stage)
                         .onAppear { delegate.stage = stage }
                         // The red button and Close. Quitting goes through the delegate.
                         .dismissalConfirmationDialog(AppDelegate.question, shouldPresent: stage.asksBeforeClosing) {
@@ -27,9 +28,14 @@ struct HackerZApp: App {
             }
             .frame(minWidth: 1240, minHeight: 740)
             .preferredColorScheme(.dark)
+            // Out here, because it also has to work when the game could not be loaded.
+            .sheet(isPresented: $showsAbout) { AboutView() }
         }
         .defaultSize(width: 1360, height: 850)
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About HackerZ") { showsAbout = true }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("New Game…") { launch.stage?.main.newGame() }
                     .keyboardShortcut("n")
@@ -54,7 +60,10 @@ struct HackerZApp: App {
             }
         }
         .onChange(of: isMuted, initial: true) { launch.stage?.main.sound.isMuted = isMuted }
-        .onChange(of: voiceMode, initial: true) { launch.stage?.main.sound.voice.mode = voiceMode }
+        .onChange(of: voiceMode, initial: true) {
+            launch.stage?.main.sound.voice.mode = voiceMode
+            launch.stage?.practice?.tell(again: true)
+        }
         .onChange(of: speaker, initial: true) { launch.stage?.main.sound.voice.speaker = speaker }
     }
 }
@@ -130,6 +139,7 @@ struct RootView: View {
     let stage: Stage
     /// The one on the screen.
     @Bindable var session: Session
+    @Binding var showsAbout: Bool
     @Environment(\.accessibilityReduceMotion) private var systemReducesMotion
     private var reduceMotion: Bool { systemReducesMotion || session.options.isStill }
 
@@ -139,7 +149,7 @@ struct RootView: View {
             // Covers the network.
             if !session.showsNetwork { Theme.background.ignoresSafeArea() }
             if session.isAtStart {
-                StartView(session: session)
+                StartView(session: session, showsAbout: $showsAbout)
             } else {
                 switch session.shownPhase {
                 case .desk: DeskView(session: session)
@@ -147,6 +157,16 @@ struct RootView: View {
                 case .flatline: if session.course == nil { FlatlineView(session: session) } else { PracticeFlatlineView(session: session) }
                 case .verdict: if session.course == nil { VerdictView(session: session) } else { PracticeEndView(session: session) }
                 case .epilogue: EndView(session: session)
+                }
+                // The network has the last word, and by then you are somewhere else.
+                if session.shownPhase != .run {
+                    GeometryReader { space in
+                        let scale = Enlarged<EmptyView>.scale(in: space.size)
+                        // Above the news on the desk.
+                        Subtitle(voice: session.sound.voice, host: session.scenario.target, scale: scale)
+                            .padding(.bottom, 62 * scale)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    }
                 }
             }
         }

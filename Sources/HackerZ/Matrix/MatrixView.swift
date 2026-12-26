@@ -20,7 +20,7 @@ struct MatrixView: View {
                 .accessibilityHidden(session.showsFiles)
                 if session.showsFiles { files }
                 // On top of everything, and above your programs or, while you read, above the page.
-                Subtitle(voice: session.sound.voice, scale: Enlarged<EmptyView>.scale(in: space.size))
+                Subtitle(voice: session.sound.voice, host: session.scenario.target, scale: Enlarged<EmptyView>.scale(in: space.size))
                     .padding(session.showsFiles ? .top : .bottom, session.showsFiles ? 10 : 88)
                     .padding(.leading, session.showsFiles ? 0 : margins.left).padding(.trailing, session.showsFiles ? 0 : margins.right)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: session.showsFiles ? .top : .bottom)

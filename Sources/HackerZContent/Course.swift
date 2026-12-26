@@ -54,13 +54,27 @@ public struct Course: Sendable {
     /// What Marrow says when it has gone wrong. Stepping back is the way out.
     public func trouble(in game: Game) -> String? {
         switch game.state.phase {
-        case .flatline:
-            "That was the Stoker. Outside of practice you would wake up a day later now, as the next copy, with one memory less. Here we just take a step back."
-        case .desk where lesson.isInside:
-            "You are outside again, but the ledger is still in there. Leaving early is no shame, and on some days it is the best move you have. Take a step back and we go on."
-        case .run where game.state.run?.isLockedDown == true:
-            "The trace is at 100%. That is a **lockdown**: the exits close one after the other, and the Stoker comes looking for you. You can run for a way out, or take a step back."
+        case .flatline: Self.died
+        case .desk where lesson.isInside: Self.leftEarly
+        case .run where game.state.run?.isLockedDown == true: Self.lockdown
         default: nil
         }
     }
+
+    private static let died = "That was the Stoker. Outside of practice you would wake up a day later now, as the next copy, with one memory less. Here we just take a step back."
+    private static let leftEarly = "You are outside again, but the ledger is still in there. Leaving early is no shame, and on some days it is the best move you have. Take a step back and we go on."
+    private static let lockdown = "The trace is at 100%. That is a **lockdown**: the exits close one after the other, and the Stoker comes looking for you. You can run for a way out, or take a step back."
+    /// When you are out with the ledger. One paragraph each.
+    public static let farewell = ["That was all of it. The rest is doing it where they mean it.", "Keep the ledger if you like. Somebody ought to."]
+
+    // MARK: Out loud
+
+    /// What Marrow reads out right now. All of it is on the screen too.
+    public func spoken(in game: Game) -> [String] {
+        if game.state.phase == .verdict { return Self.farewell }
+        return trouble(in: game).map { [$0] } ?? lesson.spoken
+    }
+
+    /// Everything Marrow ever reads out. voices/make_voices.py records it.
+    public static var script: [String] { Lesson.practice.flatMap(\.spoken) + [died, leftEarly, lockdown] + farewell }
 }

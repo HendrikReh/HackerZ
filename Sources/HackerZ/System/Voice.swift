@@ -2,7 +2,8 @@ import AVFAudio
 import HackerZContent
 import SwiftUI
 
-/// The voice of your deck. Says what the adviser has to say, and shows it.
+/// The voice of your deck, and of the network you are in. Says what they have to say, and shows it.
+/// In the tutorial both are quiet, and Marrow talks instead.
 @Observable
 final class Voice {
     enum Mode: String, CaseIterable, Identifiable {
@@ -18,18 +19,33 @@ final class Voice {
         }
     }
 
-    /// Somebody who has recorded everything in the phrasebook. `voices/make_voices.py` makes the recordings.
+    /// Somebody who has recorded everything in the phrasebook. The scripts in `voices` make the recordings.
     enum Speaker: String, CaseIterable, Identifiable {
-        case heart, emma, michael, george
+        case heart, emma, michael, george, hologram
+
+        enum Kind: String, CaseIterable { case female = "Female", male = "Male", machine = "Machine" }
 
         var id: Self { self }
-        var isFemale: Bool { self == .heart || self == .emma }
-        var name: String { rawValue.capitalized + (self == .heart || self == .michael ? ", American" : ", British") }
+        var kind: Kind {
+            switch self {
+            case .heart, .emma: .female
+            case .michael, .george: .male
+            case .hologram: .machine
+            }
+        }
+        var name: String {
+            switch self {
+            case .heart, .michael: rawValue.capitalized + ", American"
+            case .emma, .george: rawValue.capitalized + ", British"
+            case .hologram: "Hologram"
+            }
+        }
     }
 
     static let modeKey = "voice", speakerKey = "speaker"
 
-    /// What is being said right now.
+    /// What is being said right now: first by the house, then by your deck.
+    private(set) var houseLine: String?
     private(set) var line: Adviser.Line?
     var mode = Mode.spoken { didSet { if mode != oldValue { hush() } } }
     @ObservationIgnored var speaker = Speaker.heart { didSet { if speaker != oldValue { recording = nil } } }
@@ -38,13 +54,18 @@ final class Voice {
     /// Told when it starts and stops talking.
     @ObservationIgnored var onTalking: (Bool) -> Void = { _ in }
 
-    /// Has something to say, but something more urgent is being said.
-    @ObservationIgnored private var waiting: Adviser.Line?
+    /// Something to say, while something more urgent is being said.
+    @ObservationIgnored private var waiting: (deck: Adviser.Line?, house: String?)?
+    @ObservationIgnored private var isHouseTalking = false
+    /// On the screen already, but the house has not finished yet.
+    @ObservationIgnored private var unspoken: Adviser.Line?
     @ObservationIgnored private var talksUntil = ContinuousClock.now
     @ObservationIgnored private var clock: Task<Void, Never>?
 
     /// Opened when it is first needed.
     @ObservationIgnored private var recording: Recording?
+    @ObservationIgnored private var marrow: Recording?
+    @ObservationIgnored private var house: Recording?
     @ObservationIgnored private let player = AVAudioPlayerNode()
     @ObservationIgnored private let echo = AVAudioUnitDelay()
     @ObservationIgnored private let tone = AVAudioUnitEQ(numberOfBands: 3)
@@ -52,10 +73,18 @@ final class Voice {
 
     // MARK: Talking
 
-    /// Danger cuts in. Anything less urgent waits for its turn.
-    func say(_ next: Adviser.Line) {
-        guard mode != .off else { return }
-        if let line, .now < talksUntil, next.weight < line.weight { waiting = next } else { show(next) }
+    /// What follows from one move. The house has the first word, but both can be read right away.
+    func say(_ next: Adviser.Line?, after house: String? = nil) {
+        guard mode != .off, next != nil || house != nil else { return }
+        if mayCutIn(next, house) { show(next, after: house) } else { waiting = (next, house) }
+    }
+
+    /// Danger cuts in. Anything less urgent waits for its turn, and nobody else interrupts the house.
+    private func mayCutIn(_ next: Adviser.Line?, _ house: String?) -> Bool {
+        if .now >= talksUntil || (line == nil && houseLine == nil) || next?.weight == .danger { return true }
+        if line?.weight == .danger { return false }
+        if house != nil { return true }
+        return !isHouseTalking && (next?.weight ?? .advice) >= (line?.weight ?? .advice)
     }
 
     /// Lets you hear the chosen speaker.
@@ -63,39 +92,79 @@ final class Voice {
         if mode == .spoken { show(Adviser.Line(.advice, "sample", sample)) }
     }
 
+    /// Marrow reads out what is on the screen anyway, and cuts off whatever was being said.
+    func read(_ paragraphs: [String]) {
+        hush()
+        // VoiceOver reads it already.
+        guard mode == .spoken, !isSilent, !NSWorkspace.shared.isVoiceOverEnabled else { return }
+        do {
+            let recording = try marrow ?? Recording("marrow")
+            marrow = recording
+            let length = try play(paragraphs, from: recording, pause: 0.45)
+            clock = Task {
+                try? await Task.sleep(for: length)
+                if !Task.isCancelled { onTalking(false) }
+            }
+        } catch { return }
+    }
+
     /// The next move has been made. What was still waiting is out of date, and so is what has been said.
     /// Returns what nobody got to hear.
     func moveOn() -> Adviser.Line? {
+        let unheard = waiting?.deck ?? unspoken
         if .now >= talksUntil { line = nil }
-        defer { waiting = nil }
-        return waiting
+        // What the deck did not get to say while the house was talking can still be read until then.
+        if .now >= talksUntil || !isHouseTalking { houseLine = nil }
+        waiting = nil
+        unspoken = nil
+        return unheard
     }
 
     func hush() {
         clock?.cancel()
         waiting = nil
+        unspoken = nil
+        isHouseTalking = false
         line = nil
+        houseLine = nil
         silence()
     }
 
-    private func show(_ next: Adviser.Line) {
+    private func show(_ next: Adviser.Line?, after words: String? = nil) {
         silence()
         waiting = nil
         line = next
-        // As long as it takes to read. Saying it may take longer.
-        let reading = Duration.seconds(1.2 + Double(next.text.count) * 0.045)
-        let length = max(reading, mode == .spoken && !isSilent ? speak(next.parts) : .zero)
-        talksUntil = .now + length
+        houseLine = words
+        isHouseTalking = words != nil
+        unspoken = words == nil ? nil : next
+        var length = Duration.zero
+        if let words { length = begin(words) { speakAsHouse(words) } } else if let next { length = begin(next.text) { speak(next.parts) } }
         clock?.cancel()
         clock = Task {
             try? await Task.sleep(for: length)
             if Task.isCancelled { return }
+            isHouseTalking = false
+            if let next = unspoken {
+                unspoken = nil
+                try? await Task.sleep(for: begin(next.text) { speak(next.parts) })
+                if Task.isCancelled { return }
+            }
             onTalking(false)
-            if let waiting { return show(waiting) }
+            if let waiting { return show(waiting.deck, after: waiting.house) }
             // Keep it on the screen a little longer.
             try? await Task.sleep(for: .seconds(1.2))
-            if !Task.isCancelled { line = nil }
+            if Task.isCancelled { return }
+            line = nil
+            houseLine = nil
         }
+    }
+
+    /// Returns when the next one may talk: after as long as it takes to read, or to say if that is longer.
+    private func begin(_ text: String, _ speak: () -> Duration) -> Duration {
+        let reading = Duration.seconds(1.2 + Double(text.count) * 0.045)
+        let length = max(reading, mode == .spoken && !isSilent ? speak() : .zero)
+        talksUntil = .now + length
+        return length
     }
 
     private func silence() {
@@ -126,21 +195,36 @@ final class Voice {
         self.engine = engine
     }
 
-    /// Returns how long it takes. Zero if it cannot be heard: a phrase that nobody has recorded is only shown.
+    /// Returns how long it takes. Zero if it cannot be heard.
     private func speak(_ phrases: [String]) -> Duration {
-        guard let engine else { return .zero }
         do {
-            let recording = try recording ?? Recording(speaker)
+            let recording = try recording ?? Recording(speaker.rawValue)
             self.recording = recording
-            let clips = try phrases.compactMap(recording.clip)
-            guard clips.count == phrases.count else { return .zero }
-            // It stops by itself when headphones are plugged in.
-            if !engine.isRunning { try engine.start() }
-            for clip in clips { player.scheduleBuffer(clip, completionHandler: nil) }
-            try player.playAudio()
-            onTalking(true)
-            return .seconds(clips.reduce(0) { $0 + Double($1.frameLength) } / Recording.rate)
+            // The hologram has been through enough already.
+            return try play(phrases, from: recording, pause: 0.16, overRadio: speaker.kind != .machine)
         } catch { return .zero }
+    }
+
+    /// It is right next to your ear, not on the radio.
+    private func speakAsHouse(_ words: String) -> Duration {
+        do {
+            let recording = try house ?? Recording("house")
+            house = recording
+            return try play([words], from: recording, pause: 0.35, overRadio: false)
+        } catch { return .zero }
+    }
+
+    /// If nobody has recorded one of the phrases, none of them is played.
+    private func play(_ phrases: [String], from recording: Recording, pause: Double, overRadio: Bool = true) throws -> Duration {
+        let clips = try phrases.compactMap { try recording.clip($0, pause: pause) }
+        guard let engine, clips.count == phrases.count else { return .zero }
+        // It stops by itself when headphones are plugged in.
+        if !engine.isRunning { try engine.start() }
+        for effect in [echo, tone] as [AVAudioUnitEffect] { effect.bypass = !overRadio }
+        for clip in clips { player.scheduleBuffer(clip, completionHandler: nil) }
+        try player.playAudio()
+        onTalking(true)
+        return .seconds(clips.reduce(0) { $0 + Double($1.frameLength) } / Recording.rate)
     }
 }
 
@@ -148,26 +232,23 @@ final class Voice {
 private struct Recording {
     static let rate = 24_000.0
     static let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1)
-    /// Silence after a phrase, so that the next one does not follow too closely.
-    private static let pause = AVAudioFrameCount(rate * 0.16)
-
     private let file: AVAudioFile
     /// Start and length, counted in samples.
     private let index: [String: [Int]]
 
-    init(_ speaker: Voice.Speaker) throws {
+    init(_ name: String) throws {
         guard let folder = Resources.folder("Voices") else { throw CocoaError(.fileNoSuchFile) }
-        file = try AVAudioFile(forReading: folder.appending(path: speaker.rawValue + ".m4a"))
-        index = try JSONDecoder().decode([String: [Int]].self, from: Data(contentsOf: folder.appending(path: speaker.rawValue + ".json")))
+        file = try AVAudioFile(forReading: folder.appending(path: name + ".m4a"))
+        index = try JSONDecoder().decode([String: [Int]].self, from: Data(contentsOf: folder.appending(path: name + ".json")))
     }
 
-    func clip(_ phrase: String) throws -> AVAudioPCMBuffer? {
+    /// With a little silence after it, so that the next one does not follow too closely.
+    func clip(_ phrase: String, pause: Double) throws -> AVAudioPCMBuffer? {
         guard let place = index[phrase], place.count == 2 else { return nil }
         let length = AVAudioFrameCount(place[1])
-        guard let clip = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: length + Self.pause) else { return nil }
+        guard let clip = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: length + AVAudioFrameCount(Self.rate * pause)) else { return nil }
         file.framePosition = AVAudioFramePosition(place[0])
         try file.read(into: clip, frameCount: length)
-        // Whatever comes after the phrase is silence.
         let read = Int(clip.frameLength)
         clip.frameLength = clip.frameCapacity
         clip.floatChannelData![0].advanced(by: read).update(repeating: 0, count: Int(clip.frameLength) - read)
@@ -175,36 +256,51 @@ private struct Recording {
     }
 }
 
-/// What the voice says, in writing.
+/// What the voices say, in writing.
 struct Subtitle: View {
     let voice: Voice
+    /// Whose house it is.
+    let host: String
     let scale: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            if let line = voice.line {
-                Magnified.view(scale) {
-                    HStack(spacing: 12) {
-                        Image(systemName: symbol(line)).font(.system(size: 15)).foregroundStyle(color(line))
-                        Text(line.text).font(.system(size: 15, weight: .medium, design: .monospaced)).foregroundStyle(Theme.text)
-                            .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 11)
-                    .background(Theme.background.opacity(0.88))
-                    .overlay(alignment: .leading) { Rectangle().fill(color(line)).frame(width: 3) }
-                    .overlay { Rectangle().strokeBorder(color(line).opacity(0.45), lineWidth: 1) }
+        VStack(spacing: 8 * scale) {
+            if let words = voice.houseLine {
+                box(words, color: Theme.text, label: "\(host): \(words)") {
+                    Text(host.uppercased()).font(Theme.heading).kerning(1.5).foregroundStyle(Theme.dim)
                 }
-                .frame(maxWidth: 620 * scale)
-                .id(line.text)
-                .transition(.opacity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(line.text)
+            }
+            if let line = voice.line {
+                box(line.text, color: color(line), label: line.text) {
+                    Image(systemName: symbol(line)).font(.system(size: 15)).foregroundStyle(color(line))
+                }
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: voice.line)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: voice.houseLine)
         // Never in the way of a click.
         .allowsHitTesting(false)
+    }
+
+    private func box(_ text: String, color: Color, label: String, @ViewBuilder _ sign: () -> some View) -> some View {
+        let sign = sign()
+        return Magnified.view(scale) {
+            HStack(spacing: 12) {
+                sign
+                Text(text).font(.system(size: 15, weight: .medium, design: .monospaced)).foregroundStyle(Theme.text)
+                    .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 11)
+            .background(Theme.background.opacity(0.88))
+            .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 3) }
+            .overlay { Rectangle().strokeBorder(color.opacity(0.45), lineWidth: 1) }
+        }
+        .frame(maxWidth: 620 * scale)
+        .id(text)
+        .transition(.opacity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
     }
 
     private func symbol(_ line: Adviser.Line) -> String { line.weight == .danger ? "exclamationmark.triangle.fill" : "waveform" }
@@ -228,8 +324,9 @@ struct VoiceMenu: View {
     var body: some View {
         Picker("Voice", selection: $mode) { ForEach(Voice.Mode.allCases) { Text($0.name).tag($0) } }.pickerStyle(.inline)
         Picker("Speaker", selection: Binding(get: { speaker }, set: choose)) {
-            Section("Female") { ForEach(Voice.Speaker.allCases.filter(\.isFemale)) { Text($0.name).tag($0) } }
-            Section("Male") { ForEach(Voice.Speaker.allCases.filter { !$0.isFemale }) { Text($0.name).tag($0) } }
+            ForEach(Voice.Speaker.Kind.allCases, id: \.self) { kind in
+                Section(kind.rawValue) { ForEach(Voice.Speaker.allCases.filter { $0.kind == kind }) { Text($0.name).tag($0) } }
+            }
         }
         .disabled(mode != .spoken)
     }

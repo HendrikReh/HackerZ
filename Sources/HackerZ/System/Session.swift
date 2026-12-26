@@ -20,10 +20,14 @@ final class Session {
     @ObservationIgnored let options: Options
     /// Decides what the voice says. In the tutorial the tutor does the talking.
     @ObservationIgnored private var adviser: Adviser
+    /// Decides what the network says. It has nothing to do with the tutorial either.
+    @ObservationIgnored private var house: House
 
     private(set) var game: Game
     /// How far you are in the tutorial. `nil` in the real game.
     private(set) var course: Course?
+    /// What Marrow has read out last.
+    @ObservationIgnored private var told: [String] = []
     var showsAnswer = false
     /// The start screen is in front of whatever the game is doing.
     private(set) var isAtStart: Bool
@@ -65,12 +69,14 @@ final class Session {
         let start = Game(scenario, seed: 1)
         game = start
         adviser = Adviser()
+        house = House()
         course = Course(start)
         shownPhase = start.state.phase
         isAtStart = false
         hasGame = true
         openDocument = Self.practiceMail
         settle()
+        tell()
     }
 
     private static let practiceMail = "hello"
@@ -90,6 +96,7 @@ final class Session {
         let start = saved.map { Game(scenario, state: $0) } ?? fresh
         game = start
         adviser = Adviser(joining: start)
+        house = House(joining: start)
         shownPhase = start.state.phase
         isAtStart = options.demo == nil
         hasGame = saved != nil
@@ -144,6 +151,17 @@ final class Session {
         guard let before = course?.index else { return }
         course?.follow(game, isReading: showsFiles || shownPhase == .desk)
         turnPage(from: before)
+        tell()
+    }
+
+    /// Has Marrow read out what is on the card now, but only once.
+    func tell(again: Bool = false) {
+        // Not before you have seen it happen.
+        guard let course, !isPlayingOut else { return }
+        let words = course.spoken(in: game)
+        guard again || words != told else { return }
+        told = words
+        sound.voice.read(words)
     }
 
     func proceed() {
@@ -151,6 +169,7 @@ final class Session {
         course?.proceed(game)
         turnPage(from: before)
         showsFiles = false
+        tell()
     }
 
     private func turnPage(from before: Int) {
@@ -176,6 +195,7 @@ final class Session {
         openDocument = past.state.phase == .desk ? Self.practiceMail : nil
         settle()
         say("One step back.", Theme.pink)
+        tell(again: true)
     }
 
     // MARK: Doing things
@@ -237,6 +257,7 @@ final class Session {
         }
         if let unheard = sound.voice.moveOn() { adviser.takeBack(unheard) }
         let advice = course == nil ? adviser.react(to: events, in: game) : nil
+        let remark = course == nil ? house.react(to: events, in: game) : nil
 
         isPlayingOut = true
         if case .use = action { armed = nil }
@@ -256,13 +277,13 @@ final class Session {
             // Too late for any advice.
             if case .flatlined = event { sound.voice.hush() }
             // The tip about the files here has done its work.
-            if case .found = event, sound.voice.line?.weight == .advice { sound.voice.hush() }
+            if case .found = event, sound.voice.houseLine == nil, sound.voice.line?.weight == .advice { sound.voice.hush() }
             await scene.show(event, pace: options.pace)
         }
         let wasInside = before.state.phase == .run
         settle()
         isPlayingOut = false
-        if let advice { sound.voice.say(advice) }
+        sound.voice.say(advice, after: remark)
         guard options.demo == nil else { return events }
         // Put what was just found in front of the player.
         if wasInside, shownPhase == .desk || events.contains(where: { if case .found = $0 { true } else { false } }) {
@@ -281,7 +302,7 @@ final class Session {
         sound.isInside = isInside
         sound.tension = isInside ? min(1, Double(shownTrace) / 100) : 0
         if isInside { scene.arrange(game, targets: Set(targets)) } else if showsNetwork { scene.pose() }
-        if !isInside { sound.voice.hush() }
+        if !isInside, course == nil { sound.voice.hush() }
         if shownPhase == .epilogue, let ending = state.ending, endingsSeen.insert(ending).inserted { file?.storeEndings(endingsSeen) }
         if shownPhase == .desk, openDocument == nil { openDocument = state.library.last { !state.read.contains($0) } ?? state.library.first }
     }

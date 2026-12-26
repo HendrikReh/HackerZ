@@ -103,6 +103,19 @@ import HackerZCore
         #expect(course.lesson.id == "leave" && course.trouble(in: game) == nil)
     }
 
+    @Test func marrowReadsOutWhatIsOnTheScreen() {
+        var (course, game) = follow(until: "leave")
+        #expect(course.spoken(in: game) == [course.lesson.text, course.lesson.task])
+        for action in Lesson.walkthrough["leave"]! { game.apply(action) }
+        #expect(game.state.phase == .verdict && course.spoken(in: game) == Course.farewell)
+
+        (course, game) = follow(until: "look")
+        #expect(course.spoken(in: game) == [course.lesson.text])
+        game.apply(.jackOut)
+        #expect(course.spoken(in: game) == [course.trouble(in: game)])
+        #expect(Course.script.contains(course.spoken(in: game)[0]))
+    }
+
     @Test func readersAreNotRushed() {
         var (course, game) = follow(until: "read")
         game.apply(.read("note"))

@@ -19,6 +19,17 @@ var failures = 0
     return last
 }
 
+/// How often the network speaks during the last run.
+@MainActor func remarks(_ player: Player) -> Int {
+    var game = player.start, house = House(), count = 0
+    for action in player.actions {
+        let events = game.apply(action)
+        if action == .jackIn { count = 0 }
+        if house.react(to: events, in: game) != nil { count += 1 }
+    }
+    return count
+}
+
 func spread(_ values: [Int]) -> String {
     guard let low = values.min(), let high = values.max() else { return "-" }
     return "trace \(low)-\(high), average \(values.reduce(0, +) / values.count)"
@@ -30,12 +41,26 @@ if CommandLine.arguments.contains("--phrases") {
     exit(0)
 }
 
-// Prints what the voice says during a whole playthrough: hackerz-sim --voice quiet
+// The same for Marrow in the tutorial.
+if CommandLine.arguments.contains("--lessons") {
+    for text in Course.script { print(text) }
+    exit(0)
+}
+
+// And for the network itself.
+if CommandLine.arguments.contains("--house") {
+    for text in House.script { print(text) }
+    exit(0)
+}
+
+// Prints what the deck and the network say during a whole playthrough: hackerz-sim --voice quiet
 if let at = CommandLine.arguments.firstIndex(of: "--voice"), let route = CommandLine.arguments.dropFirst(at + 1).first.flatMap(Route.init) {
     let player = route.play(scenario, seed: 1).player
-    var game = player.start, adviser = Adviser()
+    var game = player.start, adviser = Adviser(), house = House()
     for action in player.actions {
-        let line = adviser.react(to: game.apply(action), in: game), run = game.state.run
+        let events = game.apply(action), run = game.state.run
+        if let words = house.react(to: events, in: game) { print(scenario.target.padding(toLength: 34, withPad: " ", startingAt: 0), words) }
+        let line = adviser.react(to: events, in: game)
         let place = run.map { "tick \($0.tick), \($0.trace)%, \(scenario.node($0.position)?.name ?? "")" } ?? "\(game.state.phase)"
         print(place.padding(toLength: 34, withPad: " ", startingAt: 0), line.map { "\($0.weight): \($0.text)" } ?? "")
     }
@@ -58,6 +83,10 @@ for (route, allowed) in [(Route.quiet, 35...62), (.loud, 75...92)] {
     }
     report("\(route.rawValue) margin", !traces.isEmpty && traces.allSatisfy(allowed.contains),
            spread(traces) + ", wanted \(allowed.lowerBound)-\(allowed.upperBound)")
+    // Who works quietly may never hear it. Who doesn't is not talked to all the time either.
+    let words = wins.map { remarks($0.result.player) }.sorted()
+    report("\(route.rawValue) and \(scenario.target)", route == .quiet ? words.first == 0 && words.allSatisfy { $0 <= 5 } : words.allSatisfy((3...8).contains),
+           "speaks \(words.map(String.init).joined(separator: ", ")) times")
 }
 
 // 3. The same brute force on the following night no longer works: the ICE has seen it.

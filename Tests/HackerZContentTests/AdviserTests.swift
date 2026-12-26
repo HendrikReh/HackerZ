@@ -1,7 +1,43 @@
 import AVFAudio
+import Synchronization
 import Testing
 @testable import HackerZContent
 import HackerZCore
+
+/// Whole playthroughs, by route and seed. Finding the way takes seconds, so the tests share them.
+private enum Played {
+    static let quiet = play(.quiet, 3), loud = play(.loud, 4), doomed = play(.doomed, 6)
+
+    private static func play(_ route: Route, _ count: Int) -> [Player] {
+        guard let scenario = try? Contract.record026() else { return [] }
+        let games = Mutex([Int: Player]())
+        DispatchQueue.concurrentPerform(iterations: count) { index in
+            let player = route.play(scenario, seed: UInt64(index + 1)).player
+            games.withLock { $0[index] = player }
+        }
+        return games.withLock { games in (0..<count).compactMap { games[$0] } }
+    }
+}
+
+func play(_ route: Route, _ seed: UInt64) -> Player {
+    let all = switch route { case .quiet: Played.quiet; case .loud: Played.loud; case .doomed: Played.doomed }
+    return all[Int(seed) - 1]
+}
+
+/// Does whatever comes to mind, for many days. Gets into most kinds of trouble.
+func playClumsily(_ scenario: Scenario, _ seed: UInt64, _ follow: ([Event], Game) -> Void) {
+    var game = Game(scenario, seed: seed), random = SplitMix64(seed: seed &* 7919)
+    for _ in 0..<400 where game.state.phase != .epilogue {
+        var options = game.options()
+        // Mostly go and use things. Leaving right away teaches nothing.
+        if game.state.phase == .run, Int.random(in: 0..<12, using: &random) > 0 { options.removeAll { $0 == .jackOut } }
+        if game.state.phase == .desk, Int.random(in: 0..<3, using: &random) > 0 { options = game.state.deck.count < 4 ? options.filter { $0 != .jackIn && $0 != .sleep } : [.jackIn] }
+        if game.objection(to: .say("")) == nil, Int.random(in: 0..<4, using: &random) == 0 { options = [.say("wrong")] }
+        guard let action = options.randomElement(using: &random) ?? game.options().randomElement(using: &random) else { break }
+        let events = game.apply(action)
+        follow(events, game)
+    }
+}
 
 @Suite struct Advice {
     let scenario: Scenario
@@ -17,8 +53,6 @@ import HackerZCore
         }
         return all
     }
-
-    private func play(_ route: Route, _ seed: UInt64) -> Player { route.play(scenario, seed: seed).player }
 
     @Test(arguments: [1, 2, 3, 4, 5, 6] as [UInt64]) func nobodyDiesUnwarned(seed: UInt64) throws {
         let player = play(.doomed, seed)
@@ -118,15 +152,9 @@ import HackerZCore
         #expect(known.count == Phrasebook(scenario).all.count)
         var heard: Set<String> = []
         for seed in 1...16 as ClosedRange<UInt64> {
-            var game = Game(scenario, seed: seed), adviser = Adviser(), random = SplitMix64(seed: seed &* 7919)
-            for _ in 0..<400 where game.state.phase != .epilogue {
-                var options = game.options()
-                // Mostly go and use things. Leaving right away teaches nothing.
-                if game.state.phase == .run, Int.random(in: 0..<12, using: &random) > 0 { options.removeAll { $0 == .jackOut } }
-                if game.state.phase == .desk, Int.random(in: 0..<3, using: &random) > 0 { options = game.state.deck.count < 4 ? options.filter { $0 != .jackIn && $0 != .sleep } : [.jackIn] }
-                if game.objection(to: .say("")) == nil, Int.random(in: 0..<4, using: &random) == 0 { options = [.say("wrong")] }
-                guard let action = options.randomElement(using: &random) ?? game.options().randomElement(using: &random) else { break }
-                if let line = adviser.react(to: game.apply(action), in: game) { heard.formUnion(line.parts) }
+            var adviser = Adviser()
+            playClumsily(scenario, seed) { events, game in
+                if let line = adviser.react(to: events, in: game) { heard.formUnion(line.parts) }
             }
         }
         for route in Route.allCases { for remark in listen(to: play(route, 3)) { heard.formUnion(remark.line.parts) } }
@@ -134,19 +162,22 @@ import HackerZCore
         #expect(heard.count > known.count / 3, "only \(heard.count) of \(known.count) were ever said")
     }
 
-    /// If this fails, run voices/make_voices.py again.
-    @Test(arguments: ["heart", "emma", "michael", "george"]) func everybodyHasRecordedThePhrasebook(speaker: String) throws {
+    /// If this fails, run voices/make_voices.py again. For the hologram alone, voices/make_hologram.py is enough.
+    @Test(arguments: ["heart", "emma", "michael", "george", "hologram", "marrow", "house"]) func everythingIsRecorded(speaker: String) throws {
         let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/HackerZ/Resources/Voices")
         let index = try JSONDecoder().decode([String: [Int]].self, from: Data(contentsOf: folder.appending(path: speaker + ".json")))
-        let wanted = Set(Phrasebook(scenario).all), recorded = Set(index.keys)
+        // Marrow has the tutorial and the house its own lines, the others share the deck.
+        let isMarrow = speaker == "marrow"
+        let wanted = Set(isMarrow ? Course.script : speaker == "house" ? House.script : Phrasebook(scenario).all), recorded = Set(index.keys)
         #expect(wanted.subtracting(recorded).isEmpty, "missing: \(wanted.subtracting(recorded).sorted())")
         #expect(recorded.subtracting(wanted).isEmpty, "no longer said: \(recorded.subtracting(wanted).sorted())")
 
         let file = try AVAudioFile(forReading: folder.appending(path: speaker + ".m4a"))
         #expect(file.processingFormat.sampleRate == 24_000 && file.processingFormat.channelCount == 1)
+        // Nobody says anything in less than half a second. The deck keeps it short, a lesson takes longer.
+        let lengths = 12_000...(isMarrow ? 600_000 : 192_000)
         for (phrase, place) in index {
-            // Nobody says anything in less than half a second, or takes more than eight.
-            #expect((12_000...192_000).contains(place[1]) && place[0] + place[1] <= Int(file.length), "\(phrase)")
+            #expect(lengths.contains(place[1]) && place[0] + place[1] <= Int(file.length), "\(phrase)")
         }
     }
 

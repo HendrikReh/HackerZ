@@ -4,6 +4,7 @@ import SwiftUI
 /// The first thing you see. The network turns behind it.
 struct StartView: View {
     let session: Session
+    @Binding var showsAbout: Bool
     @Environment(Stage.self) private var stage
     @AppStorage("practised") private var hasPractised = false
     @AppStorage("mute") private var isMuted = false
@@ -11,12 +12,12 @@ struct StartView: View {
     @State private var chosen = Entry.continueGame
     @FocusState private var hasKeys: Bool
 
-    private enum Entry: Hashable { case continueGame, newGame, tutorial, help, sound, voice, quit }
+    private enum Entry: Hashable { case continueGame, newGame, tutorial, help, sound, voice, about, quit }
 
     private var isNewHere: Bool { !session.hasGame && !hasPractised }
     /// The first one is chosen when the screen appears.
     private var entries: [Entry] {
-        (session.hasGame ? [.continueGame] : []) + (isNewHere ? [.tutorial, .newGame] : [.newGame, .tutorial]) + [.help, .sound, .voice, .quit]
+        (session.hasGame ? [.continueGame] : []) + (isNewHere ? [.tutorial, .newGame] : [.newGame, .tutorial]) + [.help, .sound, .voice, .about, .quit]
     }
 
     var body: some View {
@@ -26,19 +27,20 @@ struct StartView: View {
                 title
                 Text("Break in. Copy one record. Get out.\nDie in there, and you wake up tomorrow.\nYou always do.")
                     .font(.system(size: 17, design: .serif)).lineSpacing(5).foregroundStyle(Theme.text)
+                    .fixedSize()
                     .padding(.top, 14)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     ForEach(entries, id: \.self) { entry in
                         MenuRow(title: name(of: entry), note: note(on: entry), isChosen: entry == chosen) { open(entry) }
                             .onHover { if $0 { chosen = entry } }
                     }
                 }
-                .padding(.top, 40)
+                .padding(.top, 22)
                 Spacer()
                 footer
             }
             .frame(width: Self.column, alignment: .leading)
-            .padding(.leading, 56).padding(.vertical, 30)
+            .padding(.leading, 56).padding(.vertical, 24)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(alignment: .leading) {
                 // Keeps the words readable when the network drifts behind them.
@@ -59,6 +61,7 @@ struct StartView: View {
             session.sound.playTheme()
         }
         .onChange(of: session.showsHelp) { hasKeys = true }
+        .onChange(of: showsAbout) { hasKeys = true }
         .onChange(of: session.asksForNewGame) { hasKeys = true }
     }
 
@@ -91,13 +94,14 @@ struct StartView: View {
         case .help: "How to Play"
         case .sound: isMuted ? "Sound: Off" : "Sound: On"
         case .voice: "Voice: " + (voiceMode == .spoken ? "On" : voiceMode.name)
+        case .about: "About"
         case .quit: "Quit"
         }
     }
 
     private func note(on entry: Entry) -> String? {
         if entry == .tutorial, !hasPractised { return "New here? A practice job, step by step." }
-        if entry == .voice, chosen == .voice { return "Advice during a run. The Sound menu has more speakers." }
+        if entry == .voice, chosen == .voice { return "In runs and in the tutorial. The Sound menu has more speakers." }
         guard entry == .continueGame else { return nil }
         let state = session.state
         let place = switch state.phase {
@@ -124,6 +128,7 @@ struct StartView: View {
         case .help: session.showsHelp = true
         case .sound: isMuted.toggle()
         case .voice: voiceMode = Voice.Mode.allCases[(Voice.Mode.allCases.firstIndex(of: voiceMode)! + 1) % Voice.Mode.allCases.count]
+        case .about: showsAbout = true
         case .quit: NSApp.terminate(nil)
         }
     }
@@ -167,7 +172,7 @@ struct HowToPlay: View {
         ("Programs", "A Leech copies, a Breaker opens locks, a Lull puts ICE to sleep. Take a Leech, or you can't take the record."),
         ("Building", "At the desk, in the workbench: pick what it does, how it hides and how it gets there, then Build. Click a finished program to change it."),
         ("Size", "The parts add up. A quiet Drift Breaker is 3 + 1 = 4, on disk and in memory while it runs."),
-        ("Your deck", "It talks to you: what comes close, how the trace stands, where the way out is. The Sound menu has other voices, and an off switch."),
+        ("Voices", "Your deck tells you what comes close and where the way out is. The clinic speaks only once it has noticed you. The Sound menu has more voices."),
         ("ICE learns", "What you use often gets louder, then stops working. Change your tricks."),
         ("Dying", "The next copy of you wakes up a day later, with one memory less."),
     ]

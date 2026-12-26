@@ -19,7 +19,7 @@ The memories that `bd prime` prints hold the rest: hardware rules, story, and wh
 ## How it fits together
 
 - **`HackerZCore`** is the rules: `Game.apply(Action)` returns `[Event]`, and the same seed always gives the same game. UI, files and the clock stay outside. A new rule goes here, with a test.
-- **`HackerZContent`** is everything that knows a contract: its texts and network, the scripted players (`Route`), the tutorial (`Lesson`, `Course`) and the voice (`Adviser` decides what is said, `Phrasebook` has the words).
+- **`HackerZContent`** is everything that knows a contract: its texts and network, the scripted players (`Route`), the tutorial (`Lesson`, `Course`), the voice of the deck (`Adviser` decides what is said, `Phrasebook` has the words) and that of the enemy (`House`, silent until you are noticed).
 - **`HackerZ`** is the app. `Stage` holds the real game and the practice job. `Session` sends the actions and plays the events back one at a time, so the screen lags behind the rules: views show `shownPhase` and `shownTrace`, not `state`.
 - **One `RealityView`** (`NetworkView`) serves every screen. A second one sometimes stays black.
 - **The app target is on the main actor by default.** Code that the audio or render thread calls has to be `nonisolated`.
@@ -36,7 +36,7 @@ A change is done when:
 2. You have seen it in the running app, if it can be seen. Look at 1240×740, the smallest window, and at 2490×1801, Hendrik's own. Stay in the 3D view for at least 6 seconds: its faults come late.
 3. The README still tells the truth.
 
-If you changed a phrase, or the name of a node or of ICE, the recorded voices lack it and a test says so. `voices/make_voices.py` generates them again. It needs a download of about 2 GB, so ask first.
+If you changed a phrase, a lesson, a line of the enemy, or the name of a node or of ICE, the recorded voices lack it and a test says so. `voices/make_voices.py` generates them again. It needs a download of about 2 GB, so ask first.
 
 ## Hendrik's Mac
 

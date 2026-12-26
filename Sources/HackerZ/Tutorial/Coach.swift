@@ -169,7 +169,7 @@ struct PracticeEndView: View {
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 14) {
                         Panel(title: "Marrow", accent: Theme.pink) {
-                            Prose(text: "That was all of it. The rest is doing it where they mean it.\n\nKeep the ledger if you like. Somebody ought to.")
+                            Prose(text: Course.farewell.joined(separator: "\n\n"))
                         }
                         if let escape = session.state.escape {
                             Panel(title: "How you did") {

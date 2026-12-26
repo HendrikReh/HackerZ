@@ -11,7 +11,7 @@ python3 scripts/bundle.py
 
 builds `dist/HackerZ.app`. Double-click it. Needs macOS 27 and Xcode 27.
 
-New here? Take the **Tutorial** on the start screen: a small practice job with somebody who tells you what to do and why.
+New here? Take the **Tutorial** on the start screen: a small practice job with Marrow, who tells you out loud what to do and why.
 Your real game waits as it is, and every step can be taken back.
 
 | Inside the network | |
@@ -29,7 +29,8 @@ Your real game waits as it is, and every step can be taken back.
 | Hide and show widgets | the Widgets menu, `H` clears the view |
 
 Your deck talks to you during a run: what comes close, how the trace stands, where the way out is. Everything it says is on the screen too.
-The Sound menu has four speakers, text without speech, and the off switch.
+The clinic has a voice of its own. As long as it is silent, nobody has noticed you.
+The Sound menu has five speakers for your deck, text without speech, and the off switch for everybody.
 
 The game saves after every move in `~/Library/Application Support/HackerZ/save.json`. `widgets.json` next to it remembers your widgets,
 and `endings.json` the endings you have seen. File > Start Screen takes you back to the beginning without losing anything.
@@ -41,10 +42,15 @@ The game asks before it closes. Only the tutorial has to start over after that.
   The game checks them when it starts and names what is wrong.
 - **Tutorial:** the practice job is in `Sources/HackerZContent/Practice`, and what Marrow says in `Lesson.swift` next to it.
   A lesson knows what lights up and when it is done. The tests play through all of them.
-- **Voice:** `Adviser.swift` in `Sources/HackerZContent` decides when it speaks, `Phrasebook.swift` next to it has the words.
-  `hackerz-sim --voice quiet` (or `loud`, `doomed`) prints everything it says during a whole game.
+- **Voices:** `Adviser.swift` in `Sources/HackerZContent` decides when your deck speaks, `Phrasebook.swift` next to it has the words.
+  `House.swift` has both for the clinic.
+  `hackerz-sim --voice quiet` (or `loud`, `doomed`) prints everything they say during a whole game.
   Heart, Emma, Michael and George were generated with the open speech model [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0).
+  Marrow in the tutorial is George too, Hologram is Emma with effects from `voices/make_hologram.py`,
+  and the clinic is Michael, lower and with hardly any melody (`voices/device.py`).
   After changing words or names, run `voices/make_voices.py` again. It says what it needs.
+- **Version and copyright:** at the top and in `Info.plist` of `scripts/bundle.py`. **About** on the start
+  screen and in the HackerZ menu shows them, with the commit it was built from and the Mac it runs on.
 - **3D models:** edit the `.blend` files in `blender`, then export them:
 
   ```bash

@@ -31,6 +31,9 @@ public struct Lesson: Identifiable, Sendable {
     /// Nobody undoes this one inside the network. Who has done it has left everything before it behind.
     public private(set) var isMilestone = false
 
+    /// First what it is about, then what to do.
+    var spoken: [String] { [text] + (task.map { [$0] } ?? []) }
+
     fileprivate func pausing() -> Lesson { var lesson = self; lesson.pauses = true; return lesson }
     fileprivate func milestone() -> Lesson { var lesson = self; lesson.isMilestone = true; return lesson }
 
