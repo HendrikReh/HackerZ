@@ -24,6 +24,8 @@ public struct Game: Sendable {
         case .read(let id): state.read.insert(id)
         case .build(let payload, let mask, let delivery):
             state.deck.append(Program(id: takeProgramID(), payload, mask, delivery))
+        case .rebuild(let id, let payload, let mask, let delivery):
+            if let index = state.deck.firstIndex(where: { $0.id == id }) { state.deck[index] = Program(id: id, payload, mask, delivery) }
         case .scrap(let id): state.deck.removeAll { $0.id == id }
         case .wear(let id): state.badge = id
         case .sleep: startNewDay(&events)
@@ -130,6 +132,13 @@ public struct Game: Sendable {
             guard state.phase == .desk else { return "You can only build at the desk." }
             let size = Program(id: 0, payload, mask, delivery).size
             return diskUsed + size <= disk ? nil : "Not enough disk space."
+        case .rebuild(let id, let payload, let mask, let delivery):
+            guard state.phase == .desk else { return "You can only change the deck at the desk." }
+            guard let old = program(id) else { return "That program is not in the deck." }
+            guard !old.isGift else { return "Another copy built this one. You can't change it." }
+            let new = Program(id: id, payload, mask, delivery)
+            guard new != old else { return "Those are the parts it has now." }
+            return diskUsed - old.size + new.size <= disk ? nil : "Not enough disk space."
         case .scrap(let id):
             guard state.phase == .desk else { return "You can only change the deck at the desk." }
             return program(id) == nil ? "That program is not in the deck." : nil
@@ -381,6 +390,7 @@ public struct Game: Sendable {
         events.append(.jackedOut(run.position, withRecord: run.hasRecord))
         if run.hasRecord {
             add([scenario.recordDocument], &events)
+            state.escape = Escape(exit: run.position, ticks: run.tick, trace: run.trace)
             state.run = nil
             state.phase = .verdict
         } else {

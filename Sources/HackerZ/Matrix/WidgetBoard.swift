@@ -55,11 +55,12 @@ final class WidgetBoard {
     /// Clears the view for a moment without forgetting anything.
     var isCleared = false
     private(set) var front: Widget?
-    @ObservationIgnored private let url: URL
+    @ObservationIgnored private let url: URL?
 
-    init(_ url: URL) {
+    /// Without a file, nothing is remembered.
+    init(_ url: URL?) {
         self.url = url
-        if let data = try? Data(contentsOf: url), let known = try? JSONDecoder().decode(Stored.self, from: data) { stored = known }
+        if let url, let data = try? Data(contentsOf: url), let known = try? JSONDecoder().decode(Stored.self, from: data) { stored = known }
     }
 
     /// Where the player has put it. 0 touches the left or top, 1 the right or bottom. `nil` if it was never moved.
@@ -94,6 +95,7 @@ final class WidgetBoard {
 
     /// Losing this file costs nobody a game, so a failure is not worth a message.
     private func store() {
+        guard let url else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder().encode(stored).write(to: url, options: .atomic)
     }
@@ -143,6 +145,7 @@ struct WidgetFrame<Content: View>: View {
     let board: WidgetBoard
     var title: String?
     var accent = Theme.cyan
+    var isLit = false
     @ViewBuilder let content: Content
 
     @State private var frame = CGRect.zero
@@ -158,6 +161,7 @@ struct WidgetFrame<Content: View>: View {
         .background(Theme.panel.opacity(0.88))
         .overlay(alignment: .topLeading) { Rectangle().fill(accent).frame(width: 26, height: 2) }
         .overlay { Rectangle().strokeBorder(drag == nil ? Theme.line : accent, lineWidth: 1) }
+        .lit(isLit)
         .offset(drag.map(shift) ?? .zero)
         // Outside the offset, so this is where the drag began.
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(WidgetBoard.space)) } action: { frame = $0 }

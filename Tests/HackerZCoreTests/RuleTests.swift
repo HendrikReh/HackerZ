@@ -18,6 +18,20 @@ import Testing
         #expect(!game.apply(.build(.lull, .bare, .direct)).refused)
     }
 
+    @Test func aFinishedProgramCanBeChanged() {
+        var game = Game(small(), seed: 1)
+        for _ in 0..<4 { game.apply(.build(.breaker, .bare, .direct)) }
+        // The disk is full, so only something of the same size or smaller fits.
+        #expect(game.apply(.rebuild(2, .breaker, .drift, .direct)).refused)
+        #expect(game.apply(.rebuild(2, .breaker, .bare, .direct)).refused)
+        #expect(game.apply(.rebuild(9, .lull, .bare, .direct)).refused)
+        #expect(!game.apply(.rebuild(2, .leech, .drift, .direct)).refused)
+        #expect(game.state.deck.map(\.id) == [1, 2, 3, 4])
+        #expect(game.program(2) == Program(id: 2, .leech, .drift, .direct))
+        game.apply(.jackIn)
+        #expect(game.apply(.rebuild(2, .lull, .bare, .direct)).refused)
+    }
+
     @Test func aWorkshopMemoryMakesRoom() {
         #expect(Game(small(memories: true), seed: 1).disk == 14)
         #expect(Game(small(), seed: 1).disk == 12)
@@ -140,7 +154,7 @@ import Testing
         #expect(game.state.run!.trace == 1 + Balance.wrongPhraseNoise)
     }
 
-    @Test func theRecordNeedsALeech() {
+    @Test func theRecordNeedsALeech() throws {
         var game = inside(small(), [(.leech, .bare, .direct)])
         game.apply(.move("hall"))
         game.apply(.say("word1"))
@@ -149,7 +163,9 @@ import Testing
         #expect(!game.apply(.use(1, at: "safe")).contains(.recordTaken))
         #expect(game.finish().contains(.recordTaken))
         game.apply(.move("door"))
+        let last = try #require(game.state.run)
         #expect(game.apply(.jackOut).contains(.jackedOut("door", withRecord: true)))
+        #expect(game.state.escape == Escape(exit: "door", ticks: last.tick, trace: last.trace))
         #expect(game.state.phase == .verdict && game.state.library.contains("record"))
         #expect(game.apply(.deliver("x")) == [.ended("x")])
         #expect(game.state.phase == .epilogue && game.options().isEmpty)
@@ -349,6 +365,11 @@ import Testing
         #expect(game.apply(.move("safe")).contains(.echoReached(version: 1, memory: "a")))
         #expect(Set(game.state.memories) == ["a", "b"] && game.state.echo == nil)
         #expect(game.state.deck.map(\.isGift) == [true])
+        // Free programs would be free to turn into anything.
+        game.apply(.move("door"))
+        game.apply(.jackOut)
+        #expect(game.state.phase == .desk)
+        #expect(game.apply(.rebuild(game.state.deck[0].id, .leech, .bare, .direct)).refused)
     }
 
     @Test func dyingAgainLosesTheOldEcho() {
@@ -512,6 +533,7 @@ import Testing
         let game = inside(small(), [(.breaker, .bare, .direct)])
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game.state)) as? [String: Any])
         json["hardware"] = nil
+        json["escape"] = nil
         var run = try #require(json["run"] as? [String: Any])
         run["running"] = nil
         run["charges"] = [] as [Any]

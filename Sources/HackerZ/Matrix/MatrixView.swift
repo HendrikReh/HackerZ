@@ -15,10 +15,15 @@ struct MatrixView: View {
                     .accessibilityHidden(true)
                 Group {
                     labels(in: space.size)
-                    HUD(session: session)
+                    HUD(session: session, size: space.size)
                 }
                 .accessibilityHidden(session.showsFiles)
                 if session.showsFiles { files }
+                // On top of everything, and above your programs or, while you read, above the page.
+                Subtitle(voice: session.sound.voice, scale: Enlarged<EmptyView>.scale(in: space.size))
+                    .padding(session.showsFiles ? .top : .bottom, session.showsFiles ? 10 : 88)
+                    .padding(.leading, session.showsFiles ? 0 : margins.left).padding(.trailing, session.showsFiles ? 0 : margins.right)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: session.showsFiles ? .top : .bottom)
                 if let problem = session.scene.problem {
                     Label(problem, systemImage: "exclamationmark.triangle").padding().background(Theme.panel).foregroundStyle(Theme.red)
                 }
@@ -42,6 +47,7 @@ struct MatrixView: View {
                     FilesPanel(session: session).frame(width: 290)
                     ReaderPanel(session: session)
                 }
+                CoachCard(session: session)
                 HStack(spacing: 14) {
                     Text("Reading costs no time.").font(Theme.small).foregroundStyle(Theme.dim)
                     Button("Back to Work") { session.showsFiles = false }.buttonStyle(NeonButton()).help("Esc")
@@ -161,6 +167,7 @@ private struct NodeLabel: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
+        .lit(session.isLit(.node(node.id)))
         .onHover { inside in
             if inside { session.focus = node.id } else if session.focus == node.id { session.focus = nil }
         }

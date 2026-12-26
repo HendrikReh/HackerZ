@@ -18,7 +18,16 @@ public enum ContentError: Error, CustomStringConvertible {
 public enum Contract {
     /// Loads and checks a contract. `folder` replaces the built-in one, for trying out changes without a rebuild.
     public static func record026(folder: URL? = nil) throws -> Scenario {
-        guard let root = folder ?? resource("Record026") else { throw ContentError.missing("Record026") }
+        try load(folder ?? resource("Record026"), "Record026")
+    }
+
+    /// The job the tutorial takes place in. You bring the memories you have in the real one.
+    public static func practice(memories: [Scenario.Memory]) throws -> Scenario {
+        try load(resource("Practice"), "Practice") { $0.memories = memories }
+    }
+
+    private static func load(_ folder: URL?, _ name: String, _ prepare: (inout Scenario) -> Void = { _ in }) throws -> Scenario {
+        guard let root = folder else { throw ContentError.missing(name) }
         let file = root.appending(path: "scenario.json")
         var scenario: Scenario
         do {
@@ -30,6 +39,7 @@ public enum Contract {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
             .map { try document(id: $0.deletingPathExtension().lastPathComponent, text: String(contentsOf: $0, encoding: .utf8)) }
 
+        prepare(&scenario)
         let problems = scenario.problems()
         guard problems.isEmpty else { throw ContentError.unplayable(problems) }
         return scenario

@@ -1,105 +1,55 @@
-# Agent Instructions
+# HackerZ: instructions for coding agents
 
-This project uses **bd** (beads) for issue tracking. Run `bd prime` for full workflow context.
+The one source of truth for every coding agent. `CLAUDE.md` only imports this file, so edit here.
 
-> **Architecture in one line:** Issues live in a local Dolt database
-> (`.beads/dolt/`); cross-machine sync uses `bd dolt push/pull` (a
-> git-compatible protocol), stored under `refs/dolt/data` on your git
-> remote — separate from `refs/heads/*` where your code lives.
-> `.beads/issues.jsonl` is a passive export, not the wire protocol.
->
-> See [sync-concepts](https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md)
-> for the one-screen overview and anti-patterns (don't treat JSONL as the
-> source of truth; don't `bd import` during normal operation; don't
-> reach for third-party Dolt hosting before trying the default).
+HackerZ is a native Mac game in Swift. [README.md](README.md) says how to play it, change its content and check it. Read it before your first change.
 
-## Quick Reference
+## Settled
 
-```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --claim  # Claim work atomically
-bd close <id>         # Complete work
-```
+Hendrik decided these. Ask him before you depart from one.
 
-## Non-Interactive Shell Commands
+- **Apple frameworks only.** SwiftUI, RealityKit and AVFAudio on macOS 27. Tools like Blender and Kokoro stay outside: the game ships what they produce.
+- **A Swift package and `scripts/bundle.py`** build the app. An Xcode project comes when the App Store, iCloud or Game Center needs one.
+- **An original world, in English.** Gibson gives the mood, the names and places are our own. The title is "HackerZ", alone.
+- **The player finds the solution.** The vault phrase, the badge that holds and what Record 026 really is belong inside the game. README, start screen, tutorial, spoken lines and commit messages stay free of them.
+- **Signed on this Mac only.** Developer ID, notarization and publishing wait until he asks.
 
-**ALWAYS use non-interactive flags** with file operations to avoid hanging on confirmation prompts.
+The memories that `bd prime` prints hold the rest: hardware rules, story, and what was learned the hard way. Read them before you touch the 3D view, sound, dialogs, the build, or anything about hardware and the shop.
 
-Shell commands like `cp`, `mv`, and `rm` may be aliased to include `-i` (interactive) mode on some systems, causing the agent to hang indefinitely waiting for y/n input.
+## How it fits together
 
-**Use these forms instead:**
-```bash
-# Force overwrite without prompting
-cp -f source dest           # NOT: cp source dest
-mv -f source dest           # NOT: mv source dest
-rm -f file                  # NOT: rm file
+- **`HackerZCore`** is the rules: `Game.apply(Action)` returns `[Event]`, and the same seed always gives the same game. UI, files and the clock stay outside. A new rule goes here, with a test.
+- **`HackerZContent`** is everything that knows a contract: its texts and network, the scripted players (`Route`), the tutorial (`Lesson`, `Course`) and the voice (`Adviser` decides what is said, `Phrasebook` has the words).
+- **`HackerZ`** is the app. `Stage` holds the real game and the practice job. `Session` sends the actions and plays the events back one at a time, so the screen lags behind the rules: views show `shownPhase` and `shownTrace`, not `state`.
+- **One `RealityView`** (`NetworkView`) serves every screen. A second one sometimes stays black.
+- **The app target is on the main actor by default.** Code that the audio or render thread calls has to be `nonisolated`.
+- **Saved games outlive versions.** A new field in `GameState` or `Run` needs a default for saves that lack it.
+- **Hints know what the player knows.** Seeing the ICE's next steps is a skill (`.foresight`) that can be lost, and every hint, widget and spoken line loses it too.
 
-# For recursive operations
-rm -rf directory            # NOT: rm -r directory
-cp -rf source dest          # NOT: cp -r source dest
-```
+## Check
 
-**Other commands that may prompt:**
-- `scp` - use `-o BatchMode=yes` for non-interactive
-- `ssh` - use `-o BatchMode=yes` to fail instead of prompting
-- `apt-get` - use `-y` flag
-- `brew` - use `HOMEBREW_NO_AUTO_UPDATE=1` env var
+Run `source scripts/use-xcode.sh` in every shell before `swift` or `xcrun`. It finds Xcode on the external drive and leaves `xcode-select` as it is.
 
-<!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:cdcea925 -->
-## Beads Issue Tracker
+A change is done when:
 
-This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
+1. `scripts/check-local.sh` exits with 0. It builds, runs all tests and has scripted players prove that the contract is still winnable and still tense. `swift test --filter "Advice/"` runs a single suite meanwhile.
+2. You have seen it in the running app, if it can be seen. Look at 1240×740, the smallest window, and at 2490×1801, Hendrik's own. Stay in the 3D view for at least 6 seconds: its faults come late.
+3. The README still tells the truth.
 
-### Quick Reference
+If you changed a phrase, or the name of a node or of ICE, the recorded voices lack it and a test says so. `voices/make_voices.py` generates them again. It needs a download of about 2 GB, so ask first.
 
-```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --claim  # Claim work
-bd close <id>         # Complete work
-```
+## Hendrik's Mac
 
-### Rules
+He plays while you work.
 
-- Use `bd` for ALL task tracking — do NOT use TodoWrite, TaskCreate, or markdown TODO lists
-- Run `bd prime` for detailed command reference and session close protocol
-- Use `bd remember` for durable project facts — not per-tool memory files, which fragment across accounts; keep per-operator preferences in your harness's own memory
+- **His save** is `~/Library/Application Support/HackerZ/save.json`. Test with `HackerZ --save <copy>`. Settings are shared by all copies of the app (`com.hendrikreh.hackerz`), so put back what a test changed.
+- **His running game** comes from `dist`. Look with `pgrep -fl HackerZ.app/Contents` before you run `scripts/bundle.py`. If it is open, build with `swift build -c release` and give him the command for later.
+- **Stop only what you started**, by process id.
+- **Shell commands must not ask back**: `cp -f`, `mv -f`, `rm -f`, `ssh -o BatchMode=yes`. Some are aliased to ask.
 
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
+## Commit and push
 
-## Agent Context Profiles
-
-The managed Beads block is task-tracking guidance, not permission to override repository, user, or orchestrator instructions.
-
-- **Conservative (default)**: Use `bd` for task tracking. Do not run git commits, git pushes, or Dolt remote sync unless explicitly asked. At handoff, report changed files, validation, and suggested next commands.
-- **Minimal**: Keep tool instruction files as pointers to `bd prime`; use the same conservative git policy unless active instructions say otherwise.
-- **Team-maintainer**: Only when the repository explicitly opts in, agents may close beads, run quality gates, commit, and push as part of session close. A current "do not commit" or "do not push" instruction still wins.
-
-## Session Completion
-
-This protocol applies when ending a Beads implementation workflow. It is subordinate to explicit user, repository, and orchestrator instructions.
-
-1. **File issues for remaining work** - Create beads for anything that needs follow-up
-2. **Run quality gates** (if code changed) - Tests, linters, builds
-3. **Update issue status** - Close finished work, update in-progress items
-4. **Handle git/sync by active profile**:
-   ```bash
-   # Conservative/minimal/default: report status and proposed commands; wait for approval.
-   git status
-
-   # Team-maintainer opt-in only, unless current instructions forbid it:
-   git pull --rebase
-   git push
-   git status
-   ```
-5. **Hand off** - Summarize changes, validation, issue status, and any blocked sync/commit/push step
-
-**Critical rules:**
-- Explicit user or orchestrator instructions override this Beads block.
-- Do not commit or push without clear authority from the active profile or the current user request.
-- If a required sync or push is blocked, stop and report the exact command and error.
-<!-- END BEADS INTEGRATION -->
+Commit, push and `bd dolt push` each wait for his request, and one request covers one action. Finish by reporting what changed, what you checked and what is open.
 
 <!-- BEGIN BEADS CODEX SETUP: generated by bd setup codex -->
 ## Beads Issue Tracker

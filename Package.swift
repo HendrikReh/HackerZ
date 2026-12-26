@@ -12,11 +12,11 @@ let package = Package(
         // Rules only. No UI, no files, no clock.
         .target(name: "HackerZCore"),
         // Record 026: texts, network and the scripted players that prove it can be won.
-        .target(name: "HackerZContent", dependencies: ["HackerZCore"], resources: [.copy("Record026")]),
+        .target(name: "HackerZContent", dependencies: ["HackerZCore"], resources: [.copy("Record026"), .copy("Practice")]),
         .executableTarget(
             name: "HackerZ",
             dependencies: ["HackerZCore", "HackerZContent"],
-            resources: [.copy("Resources/Models")],
+            resources: [.copy("Resources/Models"), .copy("Resources/Voices")],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
         .executableTarget(name: "hackerz-sim", dependencies: ["HackerZCore", "HackerZContent"]),

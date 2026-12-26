@@ -1,0 +1,53 @@
+{
+  "title": "The Ferry Ledger",
+  "prize": "the ledger",
+  "practice": true,
+  "target": "the Ferry Terminal",
+  "start": "gate",
+  "recordNode": "safe",
+  "recordDocument": "ledger",
+  "nodes": [
+    {"id": "gate", "name": "Turnstile", "model": "gate", "position": [-8, 0, 0.4], "exitClosesAfter": 9,
+     "blurb": "The way in. Nobody has paid the fare for a long time."},
+    {"id": "hall", "name": "Waiting Room", "model": "hub", "position": [-4.4, 0.4, 0],
+     "blurb": "Benches, a stopped clock, and a Conductor who still checks tickets."},
+    {"id": "office", "name": "Ticket Office", "model": "data", "position": [-3, 2.3, -5.2],
+     "blurb": "Papers in a drawer. People leave everything behind when they are told it is only for a week."},
+    {"id": "underpass", "name": "Underpass", "model": "hub", "position": [-0.6, 0, 0],
+     "blurb": "Long and dry. The Conductor never comes down here."},
+    {"id": "boiler", "name": "Boiler Room", "model": "cold", "position": [0.6, 1.4, -4.4],
+     "blurb": "It is warm in here. That is the last thing you notice."},
+    {"id": "engine", "name": "Engine Room", "model": "cold", "position": [3.4, 0.2, 0.2], "lock": 1,
+     "blurb": "The engines are gone. The safe behind them was too heavy to take."},
+    {"id": "safe", "name": "The Safe", "model": "vault", "position": [7.4, 0, 1.6], "lock": 2, "staff": false,
+     "blurb": "One shelf, one book."},
+    {"id": "slip", "name": "Slipway", "model": "gate", "position": [5.8, 0.4, -4], "exitClosesAfter": 14,
+     "blurb": "Where the boats went into the water, when there was water."}
+  ],
+  "edges": [
+    {"a": "gate", "b": "hall"},
+    {"a": "hall", "b": "office"},
+    {"a": "hall", "b": "underpass"},
+    {"a": "underpass", "b": "boiler"},
+    {"a": "underpass", "b": "engine"},
+    {"a": "engine", "b": "safe"},
+    {"a": "safe", "b": "slip", "oneWay": true}
+  ],
+  "ice": [
+    {"id": "conductor", "name": "Conductor", "kind": "sentry", "loop": ["office", "hall"]},
+    {"id": "stoker", "name": "Stoker", "kind": "black", "loop": ["boiler"]}
+  ],
+  "vault": {
+    "node": "safe",
+    "words": [{"weekdays": [1, 2, 3, 4, 5, 6, 7], "text": "MARIGOLD"}],
+    "numbers": [{"fromDay": 1, "text": "4"}]
+  },
+  "identities": [],
+  "memories": [],
+  "relics": [],
+  "news": [
+    {"day": 1, "text": "HARBOUR LINE: the ferries will run again as soon as there is water."},
+    {"day": 1, "text": "Clock at the old ferry terminal still right twice a day, city confirms."}
+  ],
+  "endings": []
+}

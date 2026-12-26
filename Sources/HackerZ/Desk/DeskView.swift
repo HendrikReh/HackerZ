@@ -4,17 +4,27 @@ import SwiftUI
 /// Home. Nothing here costs time, except sleeping.
 struct DeskView: View {
     @Bindable var session: Session
+    @Environment(Stage.self) private var stage
 
     var body: some View {
+        GeometryReader { space in desk(Enlarged<EmptyView>.scale(in: space.size)) }
+    }
+
+    private func desk(_ scale: CGFloat) -> some View {
         VStack(spacing: 12) {
             header
             HStack(alignment: .top, spacing: 12) {
                 VStack(spacing: 12) {
                     FilesPanel(session: session)
-                    MemoriesPanel(session: session)
+                    MemoriesPanel(session: session).lit(session.isLit(.memories))
                 }
                 .frame(width: 290)
-                ReaderPanel(session: session)
+                VStack(spacing: 12) {
+                    // In a tall window the tutor stays close to what you are reading.
+                    ReaderPanel(session: session).frame(maxHeight: isPractice ? 440 : .infinity)
+                    CoachCard(session: session, scale: scale)
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
                 WorkbenchPanel(session: session)
                     .frame(width: 400)
             }
@@ -42,15 +52,28 @@ struct DeskView: View {
             Text("Day \(session.state.day), \(weekday)").foregroundStyle(Theme.dim)
             if let problem = session.saveProblem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.red) }
             Spacer()
+            if !isPractice {
+                Button("Start Screen") { stage.goToStart() }
+                    .buttonStyle(NeonButton(color: Theme.dim))
+                    .help("Your game is saved.")
+            }
             Button("Sleep a Day") { session.perform(.sleep) }
                 .buttonStyle(NeonButton())
-                .help("The ICE forgets a little overnight. The war does not wait.")
+                .help("The ICE forgets \(Balance.forgottenPerDay) uses of every part, flagged badges work again, and there may be mail. But the clinic gets more guards as the days go by.")
+                .disabled(isPractice)
             Button { session.jackIn() } label: { Label("Jack In to \(session.scenario.target)", systemImage: "bolt.horizontal") }
                 .buttonStyle(NeonButton(color: Theme.green))
                 .keyboardShortcut(.return, modifiers: .command)
                 .help("⌘↩")
+                .lit(session.isLit(.jackIn))
+                .disabled(isPractice && !isReadyToPractise)
         }
     }
+
+    private var isPractice: Bool { session.course != nil }
+
+    /// Nobody goes in without what the lessons in there are about.
+    private var isReadyToPractise: Bool { session.game.isPackedForPractice && session.trouble == nil }
 
     private var weekday: String {
         ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][(session.state.day - 1) % 7]
@@ -98,6 +121,7 @@ struct FilesPanel: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .lit(session.isLit(.document(document.id)), margin: 0)
             .accessibilityLabel("\(document.title), from \(document.sender)\(isNew ? ", unread" : "")")
         }
     }

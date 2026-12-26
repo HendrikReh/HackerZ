@@ -34,6 +34,8 @@ public struct GameState: Codable, Equatable, Sendable {
     public internal(set) var relicsTaken: Set<String> = []
     public internal(set) var run: Run?
     public internal(set) var ending: String?
+    /// How you got out with the record. Missing in saves from before this was kept.
+    public internal(set) var escape: Escape?
     public internal(set) var runs = 0
     var nextProgram = 1
     var random: SplitMix64
@@ -48,6 +50,13 @@ public struct Echo: Codable, Equatable, Sendable {
     public let version: Int
     public let memory: String?
     public let programs: [Program]
+}
+
+/// The end of the run that brought the record home.
+public struct Escape: Codable, Equatable, Sendable {
+    public let exit: NodeID
+    public let ticks: Int
+    public let trace: Int
 }
 
 public struct Run: Codable, Equatable, Sendable {
@@ -94,6 +103,8 @@ public enum Action: Codable, Equatable, Sendable {
     // At the desk
     case read(String)
     case build(Payload, Mask, Delivery)
+    /// Gives a finished program other parts. It keeps its place in the deck.
+    case rebuild(Int, Payload, Mask, Delivery)
     case scrap(Int)
     case wear(String?)
     case sleep

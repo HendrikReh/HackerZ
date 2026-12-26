@@ -19,6 +19,20 @@ struct SaveFile {
         return nil
     }
 
+    /// A file next to the save, for what belongs to the player and not to one game.
+    func neighbor(_ name: String) -> URL {
+        let prefix = url.lastPathComponent == "save.json" ? "" : url.deletingPathExtension().lastPathComponent + "-"
+        return url.deletingLastPathComponent().appending(path: prefix + name + ".json")
+    }
+
+    func loadEndings() -> Set<String> {
+        (try? JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: neighbor("endings")))) ?? []
+    }
+
+    func storeEndings(_ endings: Set<String>) {
+        try? JSONEncoder().encode(endings.sorted()).write(to: neighbor("endings"), options: .atomic)
+    }
+
     func store(_ state: GameState) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()

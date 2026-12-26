@@ -130,6 +130,10 @@ public struct Scenario: Codable, Sendable {
     }
 
     public let title: String
+    /// What you are there for, in the middle of a sentence. The title if it is missing.
+    private let prize: String?
+    /// The tutorial. It ends when you are out, so nobody waits for what you bring.
+    private let practice: Bool?
     public let target: String
     public let start: NodeID
     public let recordNode: NodeID
@@ -139,12 +143,15 @@ public struct Scenario: Codable, Sendable {
     public let ice: [IceSpec]
     public let vault: Vault
     public let identities: [Identity]
-    public let memories: [Memory]
+    public var memories: [Memory]
     public let relics: [Relic]
     public let news: [News]
     public let endings: [Ending]
     /// Filled in by the loader. Texts live in their own files.
     public var documents: [Document] = []
+
+    public var prizeName: String { prize ?? title }
+    public var isPractice: Bool { practice == true }
 
     public func node(_ id: NodeID) -> Node? { nodes.first { $0.id == id } }
     public func document(_ id: String) -> Document? { documents.first { $0.id == id } }
@@ -218,7 +225,7 @@ extension Scenario.IceSpec {
 
 extension Scenario {
     private enum CodingKeys: String, CodingKey {
-        case title, target, start, recordNode, recordDocument, nodes, edges, ice, vault
+        case title, prize, practice, target, start, recordNode, recordDocument, nodes, edges, ice, vault
         case identities, memories, relics, news, endings
     }
 
@@ -266,13 +273,13 @@ extension Scenario {
             check(known.contains(relic.node) && texts.contains(relic.document), "Relic \(relic.name) is incomplete")
         }
         for person in identities { check(texts.contains(person.knownFrom), "Nothing reveals \(person.name)") }
-        check(identities.contains(where: \.holds), "No badge holds")
+        check(isPractice || identities.contains(where: \.holds), "No badge holds")
         for day in 1...14 {
             check(vault.phrase(on: day).contains(where: \.isLetter) && vault.phrase(on: day).contains(where: \.isNumber),
                   "No vault phrase on day \(day)")
         }
         check(news.contains { $0.day == 1 }, "No news on day 1")
-        check(endings.count >= 2, "Too few endings")
+        check(isPractice || endings.count >= 2, "Too few endings")
         return found
     }
 }

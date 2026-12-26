@@ -11,6 +11,9 @@ nonisolated struct Glow: PostProcessEffect, @unchecked Sendable {
     final class Mood: Sendable {
         /// 0 is calm, 1 is a flash of red around the edges.
         let alarm = Mutex<Float>(0)
+        /// Pictures that the graphics chip has finished. Stops counting after the first few.
+        let pictures = Mutex(0)
+        var isDrawn: Bool { pictures.withLock { $0 >= 3 } }
     }
 
     let mood: Mood
@@ -59,6 +62,9 @@ nonisolated struct Glow: PostProcessEffect, @unchecked Sendable {
 
     mutating func postProcess(context: borrowing PostProcessEffectContext<any MTLCommandBuffer>) {
         let commands = context.commandBuffer, scene = context.sourceColorTexture, out = context.targetColorTexture
+        if !mood.isDrawn {
+            commands.addCompletedHandler { [mood] _ in mood.pictures.withLock { $0 += 1 } }
+        }
         resize(for: scene, context.device)
         guard let bright, let combine, let light, let tight, let wide, let tightBlur, let wideBlur else {
             let copy = commands.makeBlitCommandEncoder()

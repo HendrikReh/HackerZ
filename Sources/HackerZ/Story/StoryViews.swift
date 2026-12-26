@@ -89,29 +89,3 @@ struct VerdictView: View {
         .frame(maxWidth: 1240, maxHeight: 760)
     }
 }
-
-struct EpilogueView: View {
-    let session: Session
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            if let ending = session.scenario.endings.first(where: { $0.id == session.state.ending }) {
-                Text(ending.title).font(.system(size: 38, weight: .black, design: .monospaced)).foregroundStyle(Theme.violet)
-                Prose(text: ending.text)
-                Panel(title: "Kessel today", accent: Theme.amber) {
-                    ForEach(ending.headlines, id: \.self) { Text($0).font(Theme.body).fixedSize(horizontal: false, vertical: true) }
-                }
-            }
-            Text(summary).font(Theme.small).foregroundStyle(Theme.dim)
-            Button("Start Again") { session.startAgain() }.buttonStyle(NeonButton(isLarge: true))
-        }
-        .frame(maxWidth: 640, alignment: .leading)
-        .padding(40)
-    }
-
-    private var summary: String {
-        let state = session.state
-        let copies = state.version == 1 ? "one copy of you" : "\(state.version) copies of you"
-        return "\(state.day) \(state.day == 1 ? "day" : "days"), \(state.runs) \(state.runs == 1 ? "run" : "runs"), \(copies). You still remember \(state.memories.count) of \(session.scenario.memories.count) things."
-    }
-}

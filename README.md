@@ -11,6 +11,9 @@ python3 scripts/bundle.py
 
 builds `dist/HackerZ.app`. Double-click it. Needs macOS 27 and Xcode 27.
 
+New here? Take the **Tutorial** on the start screen: a small practice job with somebody who tells you what to do and why.
+Your real game waits as it is, and every step can be taken back.
+
 | Inside the network | |
 |---|---|
 | Go somewhere | click a node, or arrow keys and Return |
@@ -25,12 +28,23 @@ builds `dist/HackerZ.app`. Double-click it. Needs macOS 27 and Xcode 27.
 | Move a widget | drag its heading |
 | Hide and show widgets | the Widgets menu, `H` clears the view |
 
-The game saves after every move in `~/Library/Application Support/HackerZ/save.json`. `widgets.json` next to it remembers your widgets.
+Your deck talks to you during a run: what comes close, how the trace stands, where the way out is. Everything it says is on the screen too.
+The Sound menu has four speakers, text without speech, and the off switch.
+
+The game saves after every move in `~/Library/Application Support/HackerZ/save.json`. `widgets.json` next to it remembers your widgets,
+and `endings.json` the endings you have seen. File > Start Screen takes you back to the beginning without losing anything.
+The game asks before it closes. Only the tutorial has to start over after that.
 
 ## Change things
 
 - **Texts, network, ICE, endings:** `Sources/HackerZContent/Record026`. `scenario.json` holds the network, `Documents` the texts.
   The game checks them when it starts and names what is wrong.
+- **Tutorial:** the practice job is in `Sources/HackerZContent/Practice`, and what Marrow says in `Lesson.swift` next to it.
+  A lesson knows what lights up and when it is done. The tests play through all of them.
+- **Voice:** `Adviser.swift` in `Sources/HackerZContent` decides when it speaks, `Phrasebook.swift` next to it has the words.
+  `hackerz-sim --voice quiet` (or `loud`, `doomed`) prints everything it says during a whole game.
+  Heart, Emma, Michael and George were generated with the open speech model [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0).
+  After changing words or names, run `voices/make_voices.py` again. It says what it needs.
 - **3D models:** edit the `.blend` files in `blender`, then export them:
 
   ```bash
@@ -56,6 +70,6 @@ quiet play must win, loud play must win narrowly, the same trick twice must fail
 | | |
 |---|---|
 | `HackerZCore` | the rules, without any interface |
-| `HackerZContent` | Record 026 and the scripted players |
+| `HackerZContent` | Record 026, the tutorial and the scripted players |
 | `HackerZ` | the app: desk, matrix, story, sound |
 | `hackerz-sim` | the balance check |

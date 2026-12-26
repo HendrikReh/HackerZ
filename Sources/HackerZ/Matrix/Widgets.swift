@@ -9,7 +9,7 @@ struct GoalWidget: View {
         let hasRecord = session.state.run?.hasRecord == true
         WidgetFrame(widget: .goal, board: session.widgets, accent: Theme.violet) {
             VStack(alignment: .leading, spacing: 4) {
-                step("Copy record 026", isDone: hasRecord)
+                step("Copy \(session.scenario.prizeName)", isDone: hasRecord)
                 step("Leave through an exit", isDone: false)
                 if let echo = session.state.echo {
                     Label("\(Session.label(echo.version)) lies at \(session.name(echo.node))", systemImage: "figure.fall")
@@ -102,7 +102,7 @@ struct NextWidget: View {
     }
 
     var body: some View {
-        WidgetFrame(widget: .next, board: session.widgets) {
+        WidgetFrame(widget: .next, board: session.widgets, isLit: session.isLit(.next)) {
             let rows = rows
             VStack(alignment: .leading, spacing: 3) {
                 if rows.isEmpty { Text("Nothing you know of.").font(Theme.small).foregroundStyle(Theme.dim) }
@@ -137,7 +137,7 @@ struct NextWidget: View {
         switch event {
         case .lockWeakened(let node, let left): ("\(session.name(node)): \(left) \(left == 1 ? "lock" : "locks") left", Theme.amber)
         case .unlocked(let node): ("\(session.name(node)) opens", Theme.green)
-        case .recordTaken: ("Record 026 is copied", Theme.violet)
+        case .recordTaken: ("\(session.prizeAtStart) is copied", Theme.violet)
         case .fired(_, let node): session.game.holdsRecord(node) ? nil : ("Files copied at \(session.name(node))", Theme.green)
         case .fizzled(let program, _): ("\(program.name) has nothing to do", Theme.amber)
         case .faded(let program, let node): ("\(program.name) at \(session.name(node)) ends", Theme.amber)
@@ -160,7 +160,7 @@ struct SystemWidget: View {
 
     var body: some View {
         let hardware = session.state.hardware
-        WidgetFrame(widget: .system, board: session.widgets) {
+        WidgetFrame(widget: .system, board: session.widgets, isLit: session.isLit(.system)) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 12) {
                     part("CPU", hardware.cores == 1 ? "1 core" : "\(hardware.cores) cores", hardware.cores, Theme.cyan)
@@ -258,7 +258,7 @@ struct KnowledgeWidget: View {
     let session: Session
 
     var body: some View {
-        WidgetFrame(widget: .knowledge, board: session.widgets, accent: Theme.amber) {
+        WidgetFrame(widget: .knowledge, board: session.widgets, accent: Theme.amber, isLit: session.isLit(.knowledge)) {
             let known = Part.allCases.filter { session.state.familiarity($0) > .unknown }
             VStack(alignment: .leading, spacing: 4) {
                 if known.isEmpty { Text("Nothing about you. Yet.").foregroundStyle(Theme.dim) }

@@ -15,9 +15,14 @@ final class MatrixScene {
     @ObservationIgnored private var targets: Set<NodeID> = []
     @ObservationIgnored var reducesMotion = false
     @ObservationIgnored let root = Entity()
-    @ObservationIgnored let mood = Glow.Mood()
+    @ObservationIgnored let mood: Glow.Mood
     /// True at the desk. The 3D view stays, but with nothing in it RealityKit draws nothing.
     @ObservationIgnored var isResting = false { didSet { root.isEnabled = !isResting } }
+
+    /// Shows itself off on the start and end screens, without a game: ICE walks its rounds, the camera sways.
+    @ObservationIgnored private var isPosing = false
+    @ObservationIgnored private var poseTime: Float = 0
+    @ObservationIgnored private var rounds = 0
 
     @ObservationIgnored private let scenario: Scenario
     @ObservationIgnored private let camera = PerspectiveCamera()
@@ -59,7 +64,10 @@ final class MatrixScene {
 
     private struct Paint: Hashable { let color: Color; let strength: Float }
 
-    init(_ scenario: Scenario) { self.scenario = scenario }
+    init(_ scenario: Scenario, mood: Glow.Mood) {
+        self.scenario = scenario
+        self.mood = mood
+    }
 
     func position(_ node: NodeID) -> SIMD3<Float> {
         guard let p = scenario.node(node)?.position, p.count == 3 else { return .zero }
@@ -77,7 +85,7 @@ final class MatrixScene {
 
     /// Loads the models and builds everything that never changes.
     private func load() async {
-        guard let folder = Self.modelFolder else { problem = "The 3D models are missing."; return }
+        guard let folder = Resources.folder("Models") else { problem = "The 3D models are missing."; return }
         for name in Set(scenario.nodes.map(\.model)).union(["sentry", "black", "echo", "record", "you", "skyline"]) {
             do { models[name] = try await Entity(contentsOf: folder.appending(path: name + ".usdz")) }
             catch { problem = "Cannot load the model \(name)." }
@@ -100,6 +108,8 @@ final class MatrixScene {
         for node in scenario.nodes {
             guard let entity = copy(node.model) else { continue }
             entity.position = position(node.id)
+            // Right away: without a colour of ours, a model is bright magenta.
+            colour(entity, edges: Self.color(of: node), strength: 0.42)
             nodes[node.id] = entity
             root.addChild(entity)
         }
@@ -126,7 +136,7 @@ final class MatrixScene {
         camera.camera.fieldOfViewInDegrees = Viewpoint.fieldOfView
         camera.camera.fieldOfViewOrientation = .vertical
         root.addChild(camera)
-        if let latest { arrange(latest, targets: targets) }
+        if isPosing { pose() } else if let latest { arrange(latest, targets: targets) }
     }
 
     private func addFigure() -> Entity? {
@@ -135,14 +145,6 @@ final class MatrixScene {
         figure.scale = .one * 1.4
         root.addChild(figure)
         return figure
-    }
-
-    private static var modelFolder: URL? {
-        let places = [Bundle.main.resourceURL, Bundle.main.bundleURL].compactMap { $0 }
-        return places.flatMap { place in
-            let bundle = place.appending(path: "HackerZ_HackerZ.bundle")
-            return [bundle.appending(path: "Models"), bundle.appending(path: "Contents/Resources/Models")]
-        }.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     private func copy(_ model: String) -> Entity? {
@@ -237,7 +239,7 @@ final class MatrixScene {
     }
 
     private func recolour(_ game: Game) {
-        guard let run = game.state.run else { return }
+        guard !isPosing, let run = game.state.run else { return }
         for (id, entity) in nodes {
             let isNear = id == run.position || targets.contains(id)
             colour(entity, edges: Self.color(of: id, in: game), strength: isNear ? 1 : (run.visited.contains(id) ? 0.6 : 0.42))
@@ -257,30 +259,19 @@ final class MatrixScene {
 
     /// Puts everything where it belongs, without animation.
     func arrange(_ game: Game, targets: Set<NodeID>) {
+        if isPosing {
+            isPosing = false
+            recentre()
+        }
         latest = game
         self.targets = targets
         guard !nodes.isEmpty, let run = game.state.run else { return }
         // Sparks finish their flight. Everything else is placed below.
         glides.removeAll { !$0.isPulse }
+        you?.isEnabled = true
         you?.position = position(run.position)
-
-        for (id, entity) in ice where !run.ice.contains(where: { $0.id == id }) {
-            entity.removeFromParent()
-            ice[id] = nil
-        }
-        for piece in run.ice {
-            let entity = ice[piece.id] ?? copy(piece.kind == .black ? "black" : "sentry") ?? Entity()
-            if ice[piece.id] == nil {
-                ice[piece.id] = entity
-                if piece.kind == .sentry { entity.scale = .one * 1.25 }
-                root.addChild(entity)
-            }
-            entity.position = place(of: piece.id, at: piece.position)
-        }
-        icePositions = ice.mapValues(\.position)
-
-        for lamp in lamps { lamp.removeFromParent() }
-        spinners.removeAll { spinner in lamps.contains(spinner.part) }
+        placeICE(run.ice.map { ($0.id, $0.kind, $0.position) })
+        removeLamps()
         lamps = run.running.enumerated().map { index, item in
             let lamp = ModelEntity(mesh: .generateBox(size: 0.3), materials: [paint(item.program.payload.color, item.stage == .waiting ? 0.5 : 1)])
             lamp.position = position(item.node) + [1.05, 0.3 + Float(index) * 0.45, 0.4]
@@ -298,6 +289,73 @@ final class MatrixScene {
         alarmGoal = run.isLockedDown ? Self.lockdownRed : 0
         recolour(game)
         aim(at: run.position)
+    }
+
+    private func placeICE(_ pieces: [(id: String, kind: Scenario.IceKind, node: NodeID)]) {
+        for (id, entity) in ice where !pieces.contains(where: { $0.id == id }) {
+            entity.removeFromParent()
+            ice[id] = nil
+        }
+        for piece in pieces {
+            let entity = ice[piece.id] ?? copy(piece.kind == .black ? "black" : "sentry") ?? Entity()
+            if ice[piece.id] == nil {
+                ice[piece.id] = entity
+                colour(entity, edges: Theme.red)
+                if piece.kind == .sentry { entity.scale = .one * 1.25 }
+                root.addChild(entity)
+            }
+            entity.position = place(of: piece.id, at: piece.node)
+        }
+        icePositions = ice.mapValues(\.position)
+    }
+
+    private func removeLamps() {
+        for lamp in lamps { lamp.removeFromParent() }
+        spinners.removeAll { spinner in lamps.contains(spinner.part) }
+        lamps = []
+    }
+
+    // MARK: Posing
+
+    /// Shows the network by itself. The next `arrange` puts a game back into it.
+    func pose() {
+        if !isPosing { poseTime = 0; rounds = 0 }
+        isPosing = true
+        guard !nodes.isEmpty else { return }
+        glides.removeAll { !$0.isPulse }
+        for figure in [you, echo, relic] { figure?.isEnabled = false }
+        for beam in steps.values { beam.removeFromParent() }
+        steps = [:]
+        removeLamps()
+        record?.position = position(scenario.recordNode) + [0, 1.8, 0]
+        for node in scenario.nodes { nodes[node.id].map { colour($0, edges: Self.color(of: node), strength: 0.75) } }
+        for link in links { cover(link.entity, with: paint(Theme.line)) }
+        placeICE(scenario.ice.map { ($0.id, $0.kind, $0.loop[0]) })
+        // One may still be grey from its sleep in the game.
+        for entity in ice.values { colour(entity, edges: Theme.red) }
+        alarmGoal = 0
+        followed = nil
+        goal.focus = Self.middle
+        goal.distance = Viewpoint().distance
+        sway(0)
+        if reducesMotion { jumpToGoal() }
+    }
+
+    private static func color(of node: Scenario.Node) -> Color {
+        if node.exitClosesAfter != nil { return Theme.green }
+        if node.lock > 0 { return Theme.amber }
+        return Theme.cyan
+    }
+
+    private func sway(_ delta: Float) {
+        poseTime += delta
+        goal.yaw = -0.12 + 0.3 * sin(poseTime * 0.13)
+        goal.pitch = 0.62 + 0.08 * sin(poseTime * 0.09)
+        guard Int(poseTime / 2.2) > rounds else { return }
+        rounds += 1
+        for piece in scenario.ice {
+            if let entity = ice[piece.id] { glide(entity, to: place(of: piece.id, at: piece.loop[rounds % piece.loop.count]), 0.9) }
+        }
     }
 
     private func show(_ figure: Entity?, at node: NodeID?, beside offset: SIMD3<Float>) {
@@ -358,9 +416,6 @@ final class MatrixScene {
         usual.fit(scenario.nodes.map { position($0.id) }, in: size, left: margins.left + 60, right: margins.right + 40)
         goal.stretch = usual.stretch
         goal.slide = usual.slide
-        view.stretch = usual.stretch
-        view.slide = usual.slide
-        isCameraPlaced = false
     }
 
     func turn(_ dx: Float, _ dy: Float) {
@@ -469,6 +524,7 @@ final class MatrixScene {
     func update(_ delta: Float) {
         let delta = min(delta, 0.05)
         guard !isResting else { return }
+        if isPosing, !reducesMotion { sway(delta) }
         if !reducesMotion {
             for (part, up) in spinners { part.orientation = simd_quatf(angle: delta * 0.7, axis: up) * part.orientation }
         }
@@ -503,7 +559,10 @@ final class MatrixScene {
         next.distance += (goal.distance - next.distance) * ease
         next.pitch += (goal.pitch - next.pitch) * ease
         next.yaw += (goal.yaw - next.yaw) * ease
+        next.stretch += (goal.stretch - next.stretch) * ease
+        next.slide += (goal.slide - next.slide) * ease
         let isSettled = distance(next.focus, goal.focus) < 0.002 && abs(next.distance - goal.distance) < 0.002 && abs(next.pitch - goal.pitch) + abs(next.yaw - goal.yaw) < 0.0005
+            && abs(next.stretch - goal.stretch) + abs(next.slide - goal.slide) < 0.0005
         if isSettled { next = goal }
         // Labels follow this, so leave it alone when nothing moves.
         guard next != view || !isCameraPlaced else { return }

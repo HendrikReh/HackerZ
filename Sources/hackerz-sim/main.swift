@@ -24,6 +24,24 @@ func spread(_ values: [Int]) -> String {
     return "trace \(low)-\(high), average \(values.reduce(0, +) / values.count)"
 }
 
+// Every phrase the voices have to know, one per line. For voices/make_voices.py.
+if CommandLine.arguments.contains("--phrases") {
+    for phrase in Phrasebook(scenario).all { print(phrase) }
+    exit(0)
+}
+
+// Prints what the voice says during a whole playthrough: hackerz-sim --voice quiet
+if let at = CommandLine.arguments.firstIndex(of: "--voice"), let route = CommandLine.arguments.dropFirst(at + 1).first.flatMap(Route.init) {
+    let player = route.play(scenario, seed: 1).player
+    var game = player.start, adviser = Adviser()
+    for action in player.actions {
+        let line = adviser.react(to: game.apply(action), in: game), run = game.state.run
+        let place = run.map { "tick \($0.tick), \($0.trace)%, \(scenario.node($0.position)?.name ?? "")" } ?? "\(game.state.phase)"
+        print(place.padding(toLength: 34, withPad: " ", startingAt: 0), line.map { "\($0.weight): \($0.text)" } ?? "")
+    }
+    exit(0)
+}
+
 // 1. Reading first wins with room to spare. 2. Brute force wins, but only just.
 // The planner never wastes a move. People do, so expect them to end well above these numbers.
 for (route, allowed) in [(Route.quiet, 35...62), (.loud, 75...92)] {

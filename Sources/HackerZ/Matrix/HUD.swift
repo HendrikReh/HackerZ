@@ -4,12 +4,14 @@ import SwiftUI
 /// Trace on top, your programs below, and in between the widgets. The network keeps the middle.
 struct HUD: View {
     let session: Session
+    let size: CGSize
     private var board: WidgetBoard { session.widgets }
+    private var scale: CGFloat { Enlarged<EmptyView>.scale(in: size) }
 
     var body: some View {
         VStack(spacing: 10) {
             TraceBar(trace: session.shownTrace, isLockedDown: session.state.run?.isLockedDown == true && session.shownTrace >= 100,
-                     label: status, board: board)
+                     label: status, board: board, isLit: session.isLit(.trace))
             GeometryReader { space in
                 FreeLayout {
                     if !board.isCleared {
@@ -20,6 +22,13 @@ struct HUD: View {
                 }
                 .coordinateSpace(.named(WidgetBoard.space))
                 .onChange(of: space.size, initial: true) { _, size in board.area = size }
+            }
+            .overlay(alignment: .bottom) {
+                if session.course != nil, !session.showsFiles {
+                    CoachCard(session: session, scale: scale).frame(maxWidth: 600 * scale)
+                        .padding(.leading, board.isCleared ? 0 : Widget.leftWidth + 10)
+                        .padding(.trailing, board.isCleared ? 0 : Widget.rightWidth + 10)
+                }
             }
             if let problem = session.saveProblem {
                 Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.red)
@@ -51,10 +60,11 @@ private struct TraceBar: View {
     let isLockedDown: Bool
     let label: String
     let board: WidgetBoard
+    let isLit: Bool
 
     var body: some View {
         HStack(spacing: 10) {
-            bar
+            bar.lit(isLit)
             Menu("Widgets") {
                 WidgetToggles(board: board)
                 Divider()
@@ -102,17 +112,19 @@ private struct HereWidget: View {
                     Text(node.blurb).font(.system(size: 13, design: .serif)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                     if session.game.objection(to: .say("")) == nil { vaultDoor }
                     if session.game.holdsRecord(node.id) {
-                        Text("Record 026 is right here. It takes a Leech to copy it.").font(Theme.small).foregroundStyle(Theme.violet)
+                        Text("\(session.prizeAtStart) is right here. It takes a Leech to copy it.").font(Theme.small).foregroundStyle(Theme.violet)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if canLeave || canRead {
                         HStack(spacing: 8) {
                             if canLeave {
                                 Button("Jack Out") { session.perform(.jackOut) }.buttonStyle(NeonButton(color: Theme.green)).help("J")
+                                    .lit(session.isLit(.leave))
                             }
                             if canRead {
                                 Button("Read Files") { session.perform(.browse) }.buttonStyle(NeonButton())
                                     .help("B: \(Balance.browseTime) ticks, +\(Balance.browseNoise)% noise")
+                                    .lit(session.isLit(.browse))
                             }
                         }
                     }
@@ -120,9 +132,9 @@ private struct HereWidget: View {
                         Button("Stop Waiting") { session.waitForNews() }.buttonStyle(NeonButton(color: Theme.amber)).help("Any key")
                     } else {
                         HStack(spacing: 8) {
-                            Button("Wait") { session.perform(.wait) }.help("Space: 1 tick")
-                            Button("Wait On") { session.waitForNews() }.help("W: until something happens or ICE comes close")
-                            Button("Files") { session.showsFiles = true }.help("F: read what you have, takes no time")
+                            Button("Wait") { session.perform(.wait) }.help("Space: 1 tick").lit(session.isLit(.wait))
+                            Button("Wait On") { session.waitForNews() }.help("W: until something happens or ICE comes close").lit(session.isLit(.wait))
+                            Button("Files") { session.showsFiles = true }.help("F: read what you have, takes no time").lit(session.isLit(.files))
                         }
                         .buttonStyle(NeonButton(color: Theme.dim))
                     }
@@ -137,7 +149,7 @@ private struct HereWidget: View {
 
     private var vaultDoor: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("The vault asks for today's phrase.").font(Theme.small).foregroundStyle(Theme.amber)
+            Text("\(session.name(session.scenario.vault.node)) asks for today's phrase.").font(Theme.small).foregroundStyle(Theme.amber)
             HStack(spacing: 6) {
                 TextField("Phrase", text: $phrase)
                     .textFieldStyle(.plain).focused($isTyping).autocorrectionDisabled()
@@ -145,6 +157,7 @@ private struct HereWidget: View {
                     .overlay { Rectangle().strokeBorder(isTyping ? Theme.amber : Theme.line, lineWidth: 1) }
                     .onSubmit(speak)
                     .onExitCommand { isTyping = false }
+                    .lit(session.isLit(.phrase))
                 Button("Say It", action: speak).buttonStyle(NeonButton(color: Theme.amber)).disabled(phrase.isEmpty)
             }
         }
@@ -189,6 +202,7 @@ private struct DeckBar: View {
                 ProgramCard(program: program, number: index + 1, level: session.state.familiarity(program),
                             isArmed: session.armed == program.id, isRunning: isRunning(program),
                             lacksMemory: program.footprint > session.state.hardware.memory - session.game.memoryUsed) { session.arm(program.id) }
+                    .lit(session.isLit(.program(program.payload)))
             }
             Spacer(minLength: 0)
             Text(session.objection ?? hint).font(Theme.small).foregroundStyle(session.objection == nil ? Theme.dim : Theme.amber)

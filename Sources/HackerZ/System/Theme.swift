@@ -12,6 +12,8 @@ enum Theme {
     static let red = Color(red: 1, green: 0.36, blue: 0.34)
     static let green = Color(red: 0.42, green: 0.95, blue: 0.62)
     static let violet = Color(red: 0.77, green: 0.6, blue: 1)
+    /// Belongs to the tutorial alone.
+    static let pink = Color(red: 1, green: 0.45, blue: 0.75)
 
     static let body = Font.system(size: 13, design: .monospaced)
     static let small = Font.system(size: 11.5, design: .monospaced)
@@ -86,6 +88,43 @@ extension Program {
     var name: String {
         [mask == .bare ? nil : Part(mask).name, delivery == .direct ? nil : Part(delivery).name, Part(payload).name]
             .compactMap { $0 }.joined(separator: " ")
+    }
+}
+
+/// Enlarges a whole screen in a large window, so that it fills it as well as in a normal one.
+struct Enlarged<Content: View>: View {
+    /// Gets the size of the window and how much everything is enlarged.
+    @ViewBuilder let content: (CGSize, CGFloat) -> Content
+
+    /// How much larger things may be in a window of this size.
+    nonisolated static func scale(in size: CGSize) -> CGFloat { min(1.8, max(1, min(size.width / 1360, size.height / 850))) }
+
+    var body: some View {
+        GeometryReader { space in
+            let scale = Self.scale(in: space.size)
+            content(space.size, scale)
+                .frame(width: space.size.width / scale, height: space.size.height / scale)
+                .scaleEffect(scale, anchor: .topLeading)
+                .frame(width: space.size.width, height: space.size.height, alignment: .topLeading)
+        }
+    }
+}
+
+/// Enlarges one part of a screen and makes room for it.
+struct Magnified: Layout {
+    let scale: CGFloat
+
+    static func view(_ scale: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
+        Magnified(scale: scale) { content().scaleEffect(scale, anchor: .topLeading) }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width.map { $0 / scale }, height: proposal.height.map { $0 / scale })) ?? .zero
+        return CGSize(width: size.width * scale, height: size.height * scale)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width / scale, height: bounds.height / scale))
     }
 }
 

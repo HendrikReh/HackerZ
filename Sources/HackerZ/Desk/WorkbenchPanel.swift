@@ -7,6 +7,8 @@ struct WorkbenchPanel: View {
     @State private var payload = Payload.leech
     @State private var mask = Mask.drift
     @State private var delivery = Delivery.direct
+    /// The program from the disk whose parts are shown above.
+    @State private var editing: Int?
 
     var body: some View {
         Panel(title: "Workbench") {
@@ -25,6 +27,8 @@ struct WorkbenchPanel: View {
             .frame(maxHeight: .infinity, alignment: .top)
         }
         .frame(maxHeight: .infinity)
+        // A new game counts its programs from 1 again.
+        .onChange(of: session.state.deck.map(\.id)) { if edited == nil { editing = nil } }
     }
 
     // MARK: Parts
@@ -45,25 +49,56 @@ struct WorkbenchPanel: View {
                     PartButton(part: part(option), level: session.state.familiarity(part(option)), isChosen: choice.wrappedValue == option, isTight: isTight) {
                         choice.wrappedValue = option
                     }
+                    .lit(session.isLit(.part(part(option))) && choice.wrappedValue != option)
                 }
             }
             Text(part(choice.wrappedValue).explanation).font(Theme.small).fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: isTight ? 0 : 30, alignment: .topLeading)
+                .frame(minHeight: 30, alignment: .topLeading)
         }
     }
 
     private var draft: Program { Program(id: 0, payload, mask, delivery) }
 
+    /// Shows where the size comes from: "3 + 1 = 4".
+    private var sum: String {
+        let sizes = draft.parts.map(\.size).filter { $0 > 0 }
+        return sizes.count > 1 ? sizes.map(String.init).joined(separator: " + ") + " = \(draft.size)" : "\(draft.size)"
+    }
+
+    private var edited: Program? { editing.flatMap(session.game.program) }
+
+    private func edit(_ program: Program) {
+        guard editing != program.id else { editing = nil; return }
+        editing = program.id
+        (payload, mask, delivery) = (program.payload, program.mask, program.delivery)
+    }
+
     private var build: some View {
-        let action = Action.build(payload, mask, delivery)
+        let action = edited.map { Action.rebuild($0.id, payload, mask, delivery) } ?? .build(payload, mask, delivery)
         let objection = session.game.objection(to: action)
+        let isUnchanged = edited.map { !$0.isGift && $0.parts == draft.parts } ?? false
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
+                // Always there, so that nothing jumps when a program is picked.
+                Text(edited.map { "Changing \($0.name)" } ?? "New program").font(Theme.small).foregroundStyle(edited == nil ? Theme.dim : Theme.cyan)
                 Text(draft.name).fontWeight(.bold)
-                Text(objection ?? "Size \(draft.size), on disk and in memory").font(Theme.small).foregroundStyle(objection == nil ? Theme.dim : Theme.amber)
+                if isUnchanged {
+                    Text("Pick other parts above.").font(Theme.small).foregroundStyle(Theme.dim)
+                } else {
+                    Text(objection ?? "Takes \(sum)\(edited == nil ? ", on disk and in memory" : "")").font(Theme.small).foregroundStyle(objection == nil ? Theme.dim : Theme.amber)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer()
-            Button("Build") { session.perform(action) }.buttonStyle(NeonButton()).disabled(objection != nil)
+            if edited != nil {
+                Button("Cancel") { editing = nil }.buttonStyle(NeonButton(color: Theme.dim)).keyboardShortcut(.cancelAction)
+            }
+            Button(edited == nil ? "Build" : "Replace") {
+                session.perform(action)
+                editing = nil
+            }
+            .buttonStyle(NeonButton()).disabled(objection != nil)
+            .lit(session.isLit(.build) && draft.parts.allSatisfy { session.isLit(.part($0)) })
         }
     }
 
@@ -72,7 +107,7 @@ struct WorkbenchPanel: View {
     private var deck: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Your disk").font(Theme.small).foregroundStyle(Theme.dim)
+                Text(session.state.deck.isEmpty ? "Your disk" : "Your disk (click to change)").font(Theme.small).foregroundStyle(Theme.dim)
                 Spacer()
                 Text("\(session.game.diskUsed) of \(session.game.disk) used").font(Theme.small).foregroundStyle(Theme.dim)
             }
@@ -87,15 +122,28 @@ struct WorkbenchPanel: View {
             if session.state.deck.isEmpty {
                 Text("Empty. Whatever you had died with you, or was never built.").font(Theme.small).foregroundStyle(Theme.dim)
             }
-            ForEach(session.state.deck) { program in
-                HStack(spacing: 8) {
-                    Image(systemName: Part(program.payload).symbol).frame(width: 18).foregroundStyle(Theme.cyan)
-                    Text(program.name)
-                    Spacer()
-                    Text(program.isGift ? "takes no space" : "\(program.size)").font(Theme.small).foregroundStyle(program.isGift ? Theme.violet : Theme.dim)
-                    Button { session.perform(.scrap(program.id)) } label: { Image(systemName: "xmark").frame(width: 20, height: 20).contentShape(Rectangle()) }
-                        .buttonStyle(.plain).foregroundStyle(Theme.dim)
-                        .accessibilityLabel("Remove \(program.name)")
+            VStack(spacing: 1) {
+                ForEach(session.state.deck) { program in
+                    HStack(spacing: 8) {
+                        Button { edit(program) } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: Part(program.payload).symbol).frame(width: 18).foregroundStyle(Theme.cyan)
+                                Text(program.name)
+                                Spacer()
+                                Text(program.isGift ? "takes no space" : "\(program.size)").font(Theme.small).foregroundStyle(program.isGift ? Theme.violet : Theme.dim)
+                            }
+                            .padding(.vertical, 3).padding(.horizontal, 4)
+                            .background(editing == program.id ? Theme.cyan.opacity(0.16) : .clear)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(program.name), \(program.isGift ? "takes no space" : "size \(program.size)")")
+                        .accessibilityHint("Shows its parts")
+                        .accessibilityAddTraits(editing == program.id ? .isSelected : [])
+                        Button { session.perform(.scrap(program.id)) } label: { Image(systemName: "xmark").frame(width: 20, height: 20).contentShape(Rectangle()) }
+                            .buttonStyle(.plain).foregroundStyle(Theme.dim)
+                            .accessibilityLabel("Remove \(program.name)")
+                    }
                 }
             }
             if !session.state.deck.contains(where: { $0.payload == .leech }) {
@@ -151,10 +199,12 @@ private struct PartButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(part.name), size \(part.size), \(part.canBeLearned ? "ICE: " + level.label : "")")
+        .accessibilityLabel("\(part.name), \(size), \(part.canBeLearned ? "ICE: " + level.label : "")")
         .accessibilityAddTraits(isChosen ? .isSelected : [])
         .help(part.explanation)
     }
 
-    private var note: String { part.canBeLearned && level > .unknown ? level.label : "size \(part.size)" }
+    private var note: String { part.canBeLearned && level > .unknown ? level.label : size }
+    /// Hiding and getting there come on top of what the program does.
+    private var size: String { Payload(rawValue: part.rawValue) == nil ? "+\(part.size)" : "size \(part.size)" }
 }

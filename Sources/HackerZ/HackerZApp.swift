@@ -7,12 +7,21 @@ struct HackerZApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var launch = Launch()
     @AppStorage("mute") private var isMuted = false
+    @AppStorage(Voice.modeKey) private var voiceMode = Voice.Mode.spoken
+    @AppStorage(Voice.speakerKey) private var speaker = Voice.Speaker.heart
 
     var body: some Scene {
         Window("HackerZ", id: "main") {
             Group {
                 switch launch.result {
-                case .success(let session): RootView(session: session)
+                case .success(let stage):
+                    RootView(stage: stage, session: stage.session).environment(stage)
+                        .onAppear { delegate.stage = stage }
+                        // The red button and Close. Quitting goes through the delegate.
+                        .dismissalConfirmationDialog(AppDelegate.question, shouldPresent: stage.asksBeforeClosing) {
+                            Button("Quit") { delegate.mayQuit = true }
+                            Button("Keep Playing", role: .cancel) {}
+                        } message: { Text(stage.farewell) }
                 case .failure(let error): ProblemView(message: "\(error)")
                 }
             }
@@ -22,24 +31,54 @@ struct HackerZApp: App {
         .defaultSize(width: 1360, height: 850)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("New Game…") { launch.session?.asksForNewGame = true }
+                Button("New Game…") { launch.stage?.main.newGame() }
                     .keyboardShortcut("n")
-                    .disabled(launch.session == nil)
+                    .disabled(launch.stage?.practice != nil || launch.stage == nil)
+                Button("Start Screen") { launch.stage?.goToStart() }
+                    .disabled(launch.stage?.session.isAtStart != false)
             }
             CommandGroup(before: .toolbar) {
-                if let board = launch.session?.widgets { WidgetToggles(board: board) }
+                if let board = launch.stage?.session.widgets { WidgetToggles(board: board) }
                 Divider()
+            }
+            CommandGroup(replacing: .help) {
+                Button("How to Play") { launch.stage?.session.showsHelp = true }
+                    .disabled(launch.stage == nil)
+                Button("Tutorial") { launch.stage?.startPractice() }
+                    .disabled(launch.stage?.practice != nil || launch.stage == nil)
             }
             CommandMenu("Sound") {
                 Toggle("Mute", isOn: $isMuted).keyboardShortcut("m", modifiers: [.command, .shift])
+                Divider()
+                if let main = launch.stage?.main { VoiceMenu(voice: main.sound.voice, sample: Phrasebook(main.scenario).sample) }
             }
         }
-        .onChange(of: isMuted, initial: true) { launch.session?.sound.isMuted = isMuted }
+        .onChange(of: isMuted, initial: true) { launch.stage?.main.sound.isMuted = isMuted }
+        .onChange(of: voiceMode, initial: true) { launch.stage?.main.sound.voice.mode = voiceMode }
+        .onChange(of: speaker, initial: true) { launch.stage?.main.sound.voice.speaker = speaker }
     }
 }
 
-/// Needed when the game is started from Terminal instead of as an app.
 private final class AppDelegate: NSObject, NSApplicationDelegate {
+    static let question = "Quit HackerZ?"
+
+    weak var stage: Stage?
+    /// Asked and answered. The window closes then, and the game ends with it.
+    var mayQuit = false
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Logging out and shutting down come with a reason. Never hold those up, the game is saved anyway.
+        let reason = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason))
+        guard !mayQuit, reason == nil, let stage, stage.asksBeforeClosing else { return .terminateNow }
+        let alert = NSAlert()
+        alert.messageText = Self.question
+        alert.informativeText = stage.farewell
+        alert.addButton(withTitle: "Quit")
+        alert.addButton(withTitle: "Keep Playing").keyEquivalent = "\u{1b}"
+        return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
+    }
+
+    /// Needed when the game is started from Terminal instead of as an app.
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
@@ -48,16 +87,16 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
-/// Reads the command line and loads the contract, once.
+/// Reads the command line and loads the contract and the practice job, once.
 private final class Launch {
-    let result: Result<Session, any Error>
-    var session: Session? { try? result.get() }
+    let result: Result<Stage, any Error>
+    var stage: Stage? { try? result.get() }
 
     init() {
         result = Result {
             let options = Options(CommandLine.arguments)
             let scenario = try Contract.record026(folder: options.content)
-            return Session(scenario, options: options)
+            return Stage(Session(scenario, options: options), practiceJob: try Contract.practice(memories: scenario.memories))
         }
     }
 }
@@ -88,6 +127,8 @@ struct Options {
 }
 
 struct RootView: View {
+    let stage: Stage
+    /// The one on the screen.
     @Bindable var session: Session
     @Environment(\.accessibilityReduceMotion) private var systemReducesMotion
     private var reduceMotion: Bool { systemReducesMotion || session.options.isStill }
@@ -96,19 +137,25 @@ struct RootView: View {
         ZStack {
             NetworkView(session: session)
             // Covers the network.
-            if session.shownPhase != .run { Theme.background.ignoresSafeArea() }
-            switch session.shownPhase {
-            case .desk: DeskView(session: session)
-            case .run: MatrixView(session: session)
-            case .flatline: FlatlineView(session: session)
-            case .verdict: VerdictView(session: session)
-            case .epilogue: EpilogueView(session: session)
+            if !session.showsNetwork { Theme.background.ignoresSafeArea() }
+            if session.isAtStart {
+                StartView(session: session)
+            } else {
+                switch session.shownPhase {
+                case .desk: DeskView(session: session)
+                case .run: MatrixView(session: session)
+                case .flatline: if session.course == nil { FlatlineView(session: session) } else { PracticeFlatlineView(session: session) }
+                case .verdict: if session.course == nil { VerdictView(session: session) } else { PracticeEndView(session: session) }
+                case .epilogue: EndView(session: session)
+                }
             }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.5), value: session.shownPhase)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.5), value: session.isAtStart)
         .foregroundStyle(Theme.text)
         .font(Theme.body)
         .tint(Theme.cyan)
+        .sheet(isPresented: $session.showsHelp) { HowToPlay() }
         .confirmationDialog("Start again from Z.01?", isPresented: $session.asksForNewGame) {
             Button("Start Again", role: .destructive) { session.startAgain() }
         } message: {
@@ -117,7 +164,7 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in session.sound.isInFront = true }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in session.sound.isInFront = false }
         .onAppear { session.sound.isInFront = NSApp.isActive }
-        .onChange(of: reduceMotion, initial: true) { session.scene.reducesMotion = reduceMotion }
+        .onChange(of: reduceMotion, initial: true) { stage.reduceMotion(reduceMotion) }
         .task {
             await session.scene.build()
             await session.runDemo()

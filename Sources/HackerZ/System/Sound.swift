@@ -2,11 +2,14 @@ import AVFAudio
 import HackerZCore
 import Synchronization
 
-/// Everything you hear is calculated here. There are no audio files.
+/// Everything you hear is calculated here, except for the voice.
 final class Sound {
     private let engine = AVAudioEngine()
     private let synth = Synth()
     private var isRunning = false
+    let voice = Voice()
+    /// Everything else steps back while somebody talks.
+    private var isTalking = false { didSet { if isTalking != oldValue { adjustVolume() } } }
 
     var isMuted = false { didSet { adjust() } }
     /// Silent while another app is in front.
@@ -17,15 +20,22 @@ final class Sound {
     /// The hum of the network. Off at the desk.
     var isInside = false { didSet { synth.set { $0.droneTarget = isInside ? 1 : 0.25 } } }
 
+    private var isSilent: Bool { isMuted || !isInFront }
+
+    private func adjustVolume() {
+        let volume = isSilent ? 0 : isTalking ? 0.45 : 1
+        synth.set { $0.volume = volume }
+    }
+
     private func adjust() {
-        let isSilent = isMuted || !isInFront
-        synth.set { $0.volume = isSilent ? 0 : 1 }
+        voice.isSilent = isSilent
+        adjustVolume()
         guard isRunning else { return }
         if isSilent {
             // Fade first. A paused engine also lets the Mac go to sleep.
             Task {
                 try? await Task.sleep(for: .seconds(0.4))
-                if isMuted || !isInFront { engine.pause() }
+                if isSilent { engine.pause() }
             }
         } else if !engine.isRunning {
             try? engine.start()
@@ -42,6 +52,8 @@ final class Sound {
         do {
             try engine.connectNode(source, to: engine.mainMixerNode, format: format)
             engine.mainMixerNode.outputVolume = 0.5
+            try voice.attach(to: engine)
+            voice.onTalking = { [weak self] in self?.isTalking = $0 }
             try engine.start()
             isRunning = true
             adjust()
@@ -86,6 +98,11 @@ final class Sound {
         default: break
         }
     }
+
+    func playTheme() { song() }
+
+    /// The next page of the tutorial.
+    func playStep() { for (i, f) in [587.0, 880].enumerated() { note(.sine, f, to: f, 0.12, 0.07, after: Double(i) * 0.08) } }
 
     /// Four falling notes, then one that climbs.
     private func song() {
