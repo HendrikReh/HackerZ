@@ -156,11 +156,12 @@ class Room:
         place = Matrix.Translation(at) @ Euler(turn).to_matrix().to_4x4()
         return self.mesh(name, shape, stuff, layer, light, (within or Matrix()) @ place)
 
-    def cable(self, name, points, thick, stuff, layer="front"):
+    def cable(self, name, points, thick, stuff, layer="front", steps=12):
         curve = bpy.data.curves.new(name, "CURVE")
         curve.dimensions = "3D"
         curve.bevel_depth = thick
-        curve.bevel_resolution = 4
+        curve.bevel_resolution = 4 if steps > 4 else 1
+        curve.resolution_u = steps
         line = curve.splines.new("BEZIER")
         line.bezier_points.add(len(points) - 1)
         for knot, point in zip(line.bezier_points, points):
@@ -199,6 +200,180 @@ def flat_quad(x0, x1, y0, y1, z, turn=0.0, slope=0.0):
     return [seen(middle + turned @ Vector((x * (x1 - x0) / 2, y * (y1 - y0) / 2, 0))) for x, y in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
 
 
+# The keyboard
+
+def outline_of(points, by=0.0):
+    """The same outline, smaller by so much on every side. Counted against the clock."""
+    if not by:
+        return [Vector(point) for point in points]
+    result = []
+    for index, point in enumerate(points):
+        here, last, following = Vector(point), Vector(points[index - 1]), Vector(points[(index + 1) % len(points)])
+        a, b = (here - last).normalized(), (following - here).normalized()
+        a, b = Vector((-a.y, a.x)), Vector((-b.y, b.x))
+        result.append(here + (a + b) * by / max(1 + a.dot(b), 0.3))
+    return result
+
+
+def layered(layers, cuts=0.0, height=None):
+    """A solid out of outlines at several heights. `height` bends it, for which it needs `cuts` that far apart."""
+    shape = bmesh.new()
+    rows = [[shape.verts.new((point[0], point[1], z)) for point in outline] for outline, z in layers]
+    count = len(rows[0])
+    for low, high in zip(rows, rows[1:]):
+        for index in range(count):
+            shape.faces.new((low[index], low[(index + 1) % count], high[(index + 1) % count], high[index]))
+    shape.faces.new(rows[0][::-1])
+    shape.faces.new(rows[-1])
+    bmesh.ops.recalc_face_normals(shape, faces=shape.faces[:])
+    if height:
+        for axis in (0, 1):
+            low, high = min(v.co[axis] for v in shape.verts), max(v.co[axis] for v in shape.verts)
+            for step in range(1, int((high - low) / cuts) + 1):
+                at, along = [0, 0, 0], [0, 0, 0]
+                at[axis], along[axis] = low + step * cuts, 1
+                bmesh.ops.bisect_plane(shape, geom=shape.verts[:] + shape.edges[:] + shape.faces[:], plane_co=at, plane_no=along)
+        for corner in shape.verts:
+            corner.co.z += height(corner.co.x, corner.co.y)
+    return shape
+
+
+def carved(shape, cutters):
+    """What is left of a solid without the others."""
+    def thing_of(part):
+        mesh = bpy.data.meshes.new("part")
+        part.to_mesh(mesh)
+        part.free()
+        thing = bpy.data.objects.new("part", mesh)
+        bpy.context.scene.collection.objects.link(thing)
+        return thing
+    body, others = thing_of(shape), [thing_of(cutter) for cutter in cutters]
+    for other in others:
+        cut = body.modifiers.new("cut", "BOOLEAN")
+        cut.operation, cut.solver, cut.object = "DIFFERENCE", "EXACT", other
+    left = bmesh.new()
+    left.from_mesh(bpy.data.meshes.new_from_object(body.evaluated_get(bpy.context.evaluated_depsgraph_get())))
+    for thing in [body] + others:
+        bpy.data.objects.remove(thing)
+    return left
+
+
+def cap_of(wide, deep, tall, taper=1.0):
+    """A key, narrower at the top. `taper` is how wide the near end is, compared with the far one."""
+    cap = bmesh.new()
+    bmesh.ops.create_cube(cap, size=1, matrix=Matrix.Diagonal((wide, deep, tall, 1)))
+    for corner in cap.verts:
+        if corner.co.y < 0:
+            corner.co.x *= taper
+        if corner.co.z > 0:
+            corner.co.x -= math.copysign(0.0026, corner.co.x)
+            corner.co.y -= math.copysign(0.0024, corner.co.y) - 0.0007
+    bmesh.ops.bevel(cap, geom=cap.edges[:], offset=0.0013, segments=2, profile=0.6, affect="EDGES")
+    return cap
+
+
+def keyboard(room, shell, hide, caps, steel, rubber):
+    """Everything is made for the right hand, x from the middle outwards and y away from you, and mirrored for the left."""
+    pitch, row = 0.0240, 0.0232
+    # For every finger: how far its column is moved, and its first and last row. 0 is where the fingers rest.
+    columns = [(-0.001, -1, 1), (0.003, -1, 2), (0.0125, -1, 2), (0.0075, -1, 2), (-0.004, -1, 2), (-0.010, -1, 1)]
+    inside, rest = 0.066, 0.137
+    middle = inside + pitch * 3
+
+    def hollow(x, y):
+        """How the keys follow the fingers: lowest where they rest, higher all around."""
+        across, along = min(abs(x - middle), 0.078), y - rest
+        return across**2 / 0.40 + along**2 / 0.19
+
+    def surface(x, y):
+        """The shell goes along with it, and falls towards the palm."""
+        edge = rest - 0.036
+        if y > edge:
+            return hollow(x, y)
+        return hollow(x, edge) * (1 - 0.6 * min(1, (edge - y) / 0.05)) - (edge - y) * 0.075
+
+    outline = [(0.030, 0.0), (0.198, 0.0), (0.221, 0.026), (0.221, 0.158), (0.204, 0.196), (0.152, 0.224), (0.098, 0.224), (0.046, 0.204), (0.020, 0.158), (0.010, 0.088), (0.010, 0.022)]
+    gap = 0.0017
+    upper, lower = [], []
+    for index, (shift, first, last) in enumerate(columns):
+        x0, x1 = inside + index * pitch, inside + (index + 1) * pitch
+        x0, x1 = x0 - (gap if index == 0 else 0), x1 + (gap if index == len(columns) - 1 else 0)
+        low, high = rest + shift + (first - 0.5) * row - gap, rest + shift + (last + 0.5) * row + gap
+        lower += [(x0, low), (x1, low)]
+        upper += [(x0, high), (x1, high)]
+    well = lower + upper[::-1]
+
+    # The thumb turns around here, and its keys stand around it like a fan.
+    pivot, near, far, turns = Vector((0.128, 0.012)), 0.056, 0.086, (104, 126, 148, 170)
+
+    def around(angle, radius):
+        return (pivot.x + radius * math.cos(math.radians(angle)), pivot.y + radius * math.sin(math.radians(angle)))
+    steps = [turns[0] - 11.5 + (turns[-1] - turns[0] + 23) * step / 12 for step in range(13)]
+    fan = [around(angle, far + gap) for angle in steps] + [around(angle, near - gap) for angle in reversed(steps)]
+
+    def sunk(points, deep):
+        return layered([(points, -deep), (points, 0.05)], 0.008, lambda x, y: surface(x, y))
+
+    pad = [around(angle, near - 0.008) for angle in (97, 115, 133, 151, 168)] + [(0.082, 0.0075), (0.194, 0.0075), (0.2125, 0.029), (0.2125, 0.092), (0.200, 0.0965), (0.140, 0.0965)]
+
+    # Lower outside than in the middle, and turned a little, the way the arms come in. A bit larger than life, like the notebook.
+    corner, size = Matrix.Translation((-0.221, 0, 0)), Matrix.Scale(1.12, 4)
+    hand = Matrix.Translation((0.262, -0.532, 0.0185)) @ Euler((0.045, 0, 0.115)).to_matrix().to_4x4() @ Matrix.Rotation(math.radians(15), 4, "Y") @ size @ corner
+    flat = Matrix.Translation((0.262, -0.532, 0.003)) @ Matrix.Rotation(0.115, 4, "Z") @ size @ corner
+    ends = {}
+    for side in (-1, 1):
+        mirror = Matrix.Diagonal((side, 1, 1, 1))
+
+        def put(name, shape, stuff, place, light=None, smooth=True):
+            shape.transform(mirror @ place)
+            if side < 0:
+                bmesh.ops.reverse_faces(shape, faces=shape.faces[:])
+            return room.mesh(name, shape, stuff, light=light, smooth=smooth)
+        body = layered([(outline_of(outline, 0.006), -0.0165), (outline_of(outline, 0.001), -0.012), (outline, -0.0045), (outline_of(outline, 0.0045), 0)], 0.008, surface)
+        put("shell", carved(body, [sunk(well, 0.0095), sunk(fan, 0.0085)]), shell, hand)
+        for points, deep in ((well, 0.0092), (fan, 0.0082)):
+            put("under", layered([(outline_of(points, 0.0006), -deep), (outline_of(points, 0.0006), -deep + 0.0004)], 0.008, surface), glow("under", (0.25, 0.85, 1.0), 0.65), hand, "screens")
+        put("pad", layered([(pad, -0.002), (pad, 0.0022), (outline_of(pad, 0.0035), 0.0048)], 0.008, surface), hide, hand)
+
+        for index, (shift, first, last) in enumerate(columns):
+            for number in range(first, last + 1):
+                x, y = inside + (index + 0.5) * pitch, rest + shift + number * row
+                slope = Euler((math.atan((y - rest) / 0.095), -math.atan((x - middle) / 0.20), 0)).to_matrix().to_4x4()
+                kind = "home" if number == 0 and 1 <= index <= 4 else "accent" if (side, index, number) == (-1, 5, 1) else "key"
+                put("key", cap_of(pitch - 0.0022, row - 0.0022, 0.0125), caps[kind], hand @ Matrix.Translation((x, y, hollow(x, y) + 0.0010)) @ slope)
+        for index, angle in enumerate(turns):
+            x, y = around(angle, (near + far) / 2)
+            wide = 2 * far * math.sin(math.radians(11)) - 0.0024
+            kind = "accent" if (side, index) == (1, 1) else "key"
+            put("key", cap_of(wide, far - near - 0.0016, 0.0125, (near / far)), caps[kind], hand @ Matrix.Translation((x, y, surface(x, y) + 0.0018)) @ Matrix.Rotation(math.radians(angle - 90), 4, "Z"))
+
+        # What holds it up: a plate, and two legs on the inner side
+        foot = [(0.050, 0.030), (0.205, 0.030), (0.215, 0.045), (0.215, 0.160), (0.200, 0.185), (0.060, 0.185), (0.044, 0.165), (0.040, 0.045)]
+        put("foot", layered([(foot, 0), (foot, 0.003), (outline_of(foot, 0.0015), 0.0045)]), rubber, flat)
+        for y in (0.055, 0.150):
+            top, bottom = hand @ Vector((0.050, y, -0.010)), flat @ Vector((0.075, y, 0.004))
+            way = top - bottom
+            leg = bmesh.new()
+            bmesh.ops.create_cube(leg, size=1, matrix=Matrix.Diagonal((0.006, 0.022, way.length, 1)))
+            bmesh.ops.bevel(leg, geom=leg.edges[:], offset=0.0015, segments=2, affect="EDGES")
+            put("leg", leg, steel, Matrix.Translation((top + bottom) / 2) @ way.to_track_quat("Z", "Y").to_matrix().to_4x4())
+        lamp = bmesh.new()
+        bmesh.ops.create_cube(lamp, size=1, matrix=Matrix.Diagonal((0.0025, 0.016, 0.001, 1)))
+        put("sign", lamp, glow("sign", (0.3, 1.0, 0.8), 7), hand @ Matrix.Translation((0.032, 0.140, surface(0.032, 0.140) + 0.0004)), "screens")
+        ends[side] = mirror @ hand @ Vector((0.034, 0.182, 0.004))
+
+    # The cord, wound up like the one of an old telephone
+    start, end, loops, points = ends[-1], ends[1], 17, []
+    for step in range(loops * 8 + 1):
+        t = step / (loops * 8)
+        bow = math.sin(math.pi * t)
+        at = start.lerp(end, t) + Vector((0, 0.045 * bow, -0.043 * bow**0.7))
+        wide, turn = 0.0052 * min(1, 9 * t, 9 * (1 - t)), t * loops * math.tau
+        points.append(at + Vector((0, math.cos(turn) * wide, math.sin(turn) * wide)))
+    room.cable("cord", points, 0.0015, rubber, steps=2)
+    room.cable("lead", [ends[1] + Vector((0.022, 0.006, -0.004)), ends[1] + Vector((0.03, 0.05, -0.045)), (0.09, -0.20, 0.004), (0.02, -0.11, 0.004), (0.1, 0.05, 0.004)], 0.0026, rubber)
+
+
 def build():
     room, dice = Room(), random.Random(26)
     spots = {}
@@ -213,7 +388,7 @@ def build():
     brass = matter("brass", (0.36, 0.2, 0.09), 0.34, metal=0.9, grain=(50, 50, 50), spread=0.25)
     clay = matter("clay", (0.33, 0.075, 0.05), 0.3, grain=(28, 28, 28), bump=0.08, coat=0.5, spread=0.12)
     paper = matter("paper", (0.62, 0.55, 0.42), 0.85, grain=(16, 16, 16), spread=0.1)
-    key = matter("key", (0.036, 0.042, 0.052), 0.48, grain=(120, 120, 120), bump=0.1, spread=0.12)
+    key = matter("key", (0.022, 0.025, 0.031), 0.5, grain=(120, 120, 120), bump=0.08, spread=0.1)
     accent = matter("accent", (0.42, 0.11, 0.05), 0.5)
     rubber = matter("rubber", (0.014, 0.014, 0.017), 0.62)
     plaster = matter("plaster", (0.085, 0.075, 0.09), 0.85, grain=(5, 5, 5), bump=0.4, spread=0.3)
@@ -221,7 +396,7 @@ def build():
 
     # The desk
     room.box("desk", (3.6, 1.45, 0.045), (0, -0.42, -0.0225), wood, bevel=0.006)
-    room.box("mat", (0.62, 0.27, 0.003), (0, -0.42, 0.0015), rubber, bevel=0.001)
+    room.box("mat", (0.62, 0.30, 0.003), (0, -0.42, 0.0015), rubber, bevel=0.001)
 
     # Three screens
     place = Matrix.Translation(MIDDLE) @ UPRIGHT
@@ -236,27 +411,11 @@ def build():
         room.box("neck", (0.045, 0.022, foot.z - 0.03), (foot.x, foot.y, foot.z / 2), old if side < 0 else black, bevel=0.006, turn=(0, 0, side * -0.46))
         room.turned("foot", [(0.085, 0), (0.09, 0.004), (0.085, 0.012), (0.03, 0.016)], (foot.x, foot.y, 0), old if side < 0 else black)
 
-    # The keyboard, a mechanical one with some history
-    board = Matrix.Translation((0, -0.405, 0.006)) @ Euler((0.07, 0, 0)).to_matrix().to_4x4()
-    room.box("case", (0.47, 0.168, 0.02), (0, 0, 0.004), black, bevel=0.005, within=board)
-    room.box("under", (0.446, 0.142, 0.001), (0, 0, 0.0146), glow("under", (0.25, 0.85, 1.0), 0.9), light="screens", within=board)
-    rows = ([1] * 13 + [2], [1.5] + [1] * 12 + [1.5], [1.75] + [1] * 11 + [2.25], [2.25] + [1] * 10 + [2.75], [1.25] * 3 + [6.25] + [1.25] * 4)
-    unit = 0.446 / 15
-    for index, row in enumerate(rows):
-        x = -0.223
-        for number, width in enumerate(row):
-            stuff = accent if (index, number) in ((0, 0), (2, len(row) - 1), (4, len(row) - 1)) else key
-            tall = 0.0105 + (4 - index) * 0.0008
-            cap = bmesh.new()
-            bmesh.ops.create_cube(cap, size=1, matrix=Matrix.Diagonal((width * unit - 0.0028, unit * 0.955 - 0.0028, tall, 1)))
-            for corner in cap.verts:
-                if corner.co.z > 0:
-                    corner.co.x -= math.copysign(0.0028, corner.co.x)
-                    corner.co.y -= math.copysign(0.0026, corner.co.y) - 0.0008
-            bmesh.ops.bevel(cap, geom=cap.edges[:], offset=0.0014, segments=2, profile=0.6, affect="EDGES")
-            room.mesh("key", cap, stuff, place=board @ Matrix.Translation((x + width * unit / 2, 0.0572 - index * unit * 0.955, 0.0155 + tall / 2)))
-            x += width * unit
-    room.cable("lead", [(0.05, -0.32, 0.01), (0.09, -0.24, 0.004), (0.02, -0.12, 0.004), (0.1, 0.05, 0.004)], 0.0028, rubber)
+    # The keyboard: two halves that Z built, and a cord between them that has seen a telephone
+    shell = matter("shell", (0.105, 0.110, 0.120), 0.40, metal=0.6, grain=(150, 150, 150), bump=0.05, spread=0.07)
+    hide = matter("hide", (0.088, 0.020, 0.013), 0.5, grain=(260, 260, 260), bump=0.5, spread=0.16)
+    bone = matter("bone", (0.50, 0.47, 0.40), 0.5, grain=(60, 60, 60), spread=0.08)
+    keyboard(room, shell, hide, {"key": key, "home": bone, "accent": accent}, steel, rubber)
 
     # The deck: what Z would carry out of a fire
     deck = Matrix.Translation((0.60, -0.40, 0)) @ Euler((0, 0, -0.10)).to_matrix().to_4x4()
