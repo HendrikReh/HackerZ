@@ -82,7 +82,7 @@ The game asks before it closes. Only the tutorial has to start over after that.
   Heart, Emma, Michael and George were generated with the open speech model [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0).
   Marrow in the tutorial is George too, Hologram is Emma with effects from `voices/make_hologram.py`,
   and the clinic is Michael, lower and with hardly any melody (`voices/device.py`).
-  After changing words or names, run `voices/make_voices.py` again. It says what it needs.
+  After changing words or names, run `voices/make_voices.py` again. It says what it needs, and records only what is missing.
 - **Version and copyright:** at the top and in `Info.plist` of `scripts/bundle.py`. **About** on the start
   screen and in the HackerZ menu shows them, with the commit it was built from and the Mac it runs on.
 - **3D models:** edit the `.blend` files in `blender`, then export them:

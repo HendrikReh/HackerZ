@@ -1,0 +1,790 @@
+{
+"Tape Cellar opens to a phrase. If you have read enough, just say it.": [
+4800,
+81314
+],
+"You are in. Nobody has a map of this place. So we draw one.": [
+90914,
+79055
+],
+"A Surveyor can look into the next room before you do.": [
+174769,
+62324
+],
+"Something moves out there. I hear it, but I can't see it.": [
+241893,
+66335
+],
+"Something is right next door. I can't tell what.": [
+313028,
+58127
+],
+"Something heard that, and it is coming to look.": [
+375955,
+54648
+],
+"There is a lock next door. Your Breaker can open it.": [
+435403,
+63251
+],
+"This door wants a phrase. If you have read enough, just say it.": [
+503454,
+69578
+],
+"Lockdown. Whatever they keep in here is loose.": [
+577832,
+56905
+],
+"Something is right behind you. Keep moving.": [
+639537,
+54861
+],
+"Something is two steps behind you. Keep moving.": [
+699198,
+62149
+],
+"You are in. Your last body is still at Public Quay. So are its programs.": [
+766147,
+95985
+],
+"You are in. Your last body is still at Tracking Desk. So are its programs.": [
+866932,
+98285
+],
+"You are in. Your last body is still at Carrier Window. So are its programs.": [
+970017,
+101282
+],
+"You are in. Your last body is still at Transfer Deck. So are its programs.": [
+1076099,
+99600
+],
+"You are in. Your last body is still at Watch Room. So are its programs.": [
+1180499,
+94124
+],
+"You are in. Your last body is still at Badge Office. So are its programs.": [
+1279423,
+98282
+],
+"You are in. Your last body is still at Sorting Hall. So are its programs.": [
+1382505,
+95235
+],
+"You are in. Your last body is still at Weighbridge. So are its programs.": [
+1482540,
+92238
+],
+"You are in. Your last body is still at Dead Letters. So are its programs.": [
+1579578,
+97026
+],
+"You are in. Your last body is still at Dispatch. So are its programs.": [
+1681404,
+92340
+],
+"You are in. Your last body is still at Night Timetable. So are its programs.": [
+1778544,
+105225
+],
+"You are in. Your last body is still at Document Works. So are its programs.": [
+1888569,
+102549
+],
+"You are in. Your last body is still at Manifests. So are its programs.": [
+1995918,
+96199
+],
+"You are in. Your last body is still at The Stacks. So are its programs.": [
+2096917,
+93526
+],
+"You are in. Your last body is still at The Ledger. So are its programs.": [
+2195243,
+91803
+],
+"You are in. Your last body is still at Tape Cellar. So are its programs.": [
+2291846,
+95414
+],
+"You are in. Your last body is still at Rail Siding. So are its programs.": [
+2392060,
+98291
+],
+"Tallyman has seen you. You have three ticks to disappear.": [
+2495151,
+73390
+],
+"Tallyman heard that and heads for Public Quay.": [
+2573341,
+60971
+],
+"Tallyman heard that and heads for Tracking Desk.": [
+2639112,
+64411
+],
+"Tallyman heard that and heads for Carrier Window.": [
+2708323,
+65699
+],
+"Tallyman heard that and heads for Transfer Deck.": [
+2778822,
+63591
+],
+"Tallyman heard that and heads for Watch Room.": [
+2847213,
+56623
+],
+"Tallyman heard that and heads for Badge Office.": [
+2908636,
+62379
+],
+"Tallyman heard that and heads for Sorting Hall.": [
+2975815,
+60909
+],
+"Tallyman heard that and heads for Weighbridge.": [
+3041524,
+57113
+],
+"Tallyman heard that and heads for Dead Letters.": [
+3103437,
+63501
+],
+"Tallyman heard that and heads for Dispatch.": [
+3171738,
+56024
+],
+"Tallyman heard that and heads for Night Timetable.": [
+3232562,
+63364
+],
+"Tallyman heard that and heads for Document Works.": [
+3300726,
+66189
+],
+"Tallyman heard that and heads for Manifests.": [
+3371715,
+61255
+],
+"Tallyman heard that and heads for The Stacks.": [
+3437770,
+56472
+],
+"Tallyman heard that and heads for The Ledger.": [
+3499042,
+56010
+],
+"Tallyman heard that and heads for Tape Cellar.": [
+3559852,
+58453
+],
+"Tallyman heard that and heads for Rail Siding.": [
+3623105,
+60562
+],
+"Careful. Tallyman is here in one tick.": [
+3688467,
+52090
+],
+"Tallyman is coming. One tick.": [
+3745357,
+44828
+],
+"One tick, then Tallyman is here.": [
+3794985,
+41260
+],
+"Careful. Tallyman is here in two ticks.": [
+3841045,
+52645
+],
+"Tallyman is coming. Two ticks.": [
+3898490,
+43977
+],
+"Two ticks, then Tallyman is here.": [
+3947267,
+40353
+],
+"Stevedore has seen you. You have three ticks to disappear.": [
+3992420,
+74475
+],
+"Stevedore heard that and heads for Public Quay.": [
+4071695,
+60025
+],
+"Stevedore heard that and heads for Tracking Desk.": [
+4136520,
+64094
+],
+"Stevedore heard that and heads for Carrier Window.": [
+4205414,
+64534
+],
+"Stevedore heard that and heads for Transfer Deck.": [
+4274748,
+62981
+],
+"Stevedore heard that and heads for Watch Room.": [
+4342529,
+58450
+],
+"Stevedore heard that and heads for Badge Office.": [
+4405779,
+63021
+],
+"Stevedore heard that and heads for Sorting Hall.": [
+4473600,
+61546
+],
+"Stevedore heard that and heads for Weighbridge.": [
+4539946,
+56919
+],
+"Stevedore heard that and heads for Dead Letters.": [
+4601665,
+62150
+],
+"Stevedore heard that and heads for Dispatch.": [
+4668615,
+56557
+],
+"Stevedore heard that and heads for Night Timetable.": [
+4729972,
+63993
+],
+"Stevedore heard that and heads for Document Works.": [
+4798765,
+64226
+],
+"Stevedore heard that and heads for Manifests.": [
+4867791,
+60401
+],
+"Stevedore heard that and heads for The Stacks.": [
+4932992,
+56859
+],
+"Stevedore heard that and heads for The Ledger.": [
+4994651,
+54452
+],
+"Stevedore heard that and heads for Tape Cellar.": [
+5053903,
+59059
+],
+"Stevedore heard that and heads for Rail Siding.": [
+5117762,
+61236
+],
+"Careful. Stevedore is here in one tick.": [
+5183798,
+52727
+],
+"Stevedore is coming. One tick.": [
+5241325,
+45871
+],
+"One tick, then Stevedore is here.": [
+5291996,
+43662
+],
+"Careful. Stevedore is here in two ticks.": [
+5340458,
+53303
+],
+"Stevedore is coming. Two ticks.": [
+5398561,
+45588
+],
+"Two ticks, then Stevedore is here.": [
+5448949,
+42143
+],
+"Timekeeper has seen you. You have three ticks to disappear.": [
+5495892,
+74444
+],
+"Timekeeper heard that and heads for Public Quay.": [
+5575136,
+61709
+],
+"Timekeeper heard that and heads for Tracking Desk.": [
+5641645,
+64880
+],
+"Timekeeper heard that and heads for Carrier Window.": [
+5711325,
+66688
+],
+"Timekeeper heard that and heads for Transfer Deck.": [
+5782813,
+64792
+],
+"Timekeeper heard that and heads for Watch Room.": [
+5852405,
+59537
+],
+"Timekeeper heard that and heads for Badge Office.": [
+5916742,
+64115
+],
+"Timekeeper heard that and heads for Sorting Hall.": [
+5985657,
+62647
+],
+"Timekeeper heard that and heads for Weighbridge.": [
+6053104,
+58208
+],
+"Timekeeper heard that and heads for Dead Letters.": [
+6116112,
+63453
+],
+"Timekeeper heard that and heads for Dispatch.": [
+6184365,
+57492
+],
+"Timekeeper heard that and heads for Night Timetable.": [
+6246657,
+65077
+],
+"Timekeeper heard that and heads for Document Works.": [
+6316534,
+66966
+],
+"Timekeeper heard that and heads for Manifests.": [
+6388300,
+61887
+],
+"Timekeeper heard that and heads for The Stacks.": [
+6454987,
+58295
+],
+"Timekeeper heard that and heads for The Ledger.": [
+6518082,
+55527
+],
+"Timekeeper heard that and heads for Tape Cellar.": [
+6578409,
+60170
+],
+"Timekeeper heard that and heads for Rail Siding.": [
+6643379,
+63049
+],
+"Careful. Timekeeper is here in one tick.": [
+6711228,
+53329
+],
+"Timekeeper is coming. One tick.": [
+6769357,
+46553
+],
+"One tick, then Timekeeper is here.": [
+6820710,
+44878
+],
+"Careful. Timekeeper is here in two ticks.": [
+6870388,
+53904
+],
+"Timekeeper is coming. Two ticks.": [
+6929092,
+46509
+],
+"Two ticks, then Timekeeper is here.": [
+6980401,
+43841
+],
+"Demurrage is right behind you. Keep moving.": [
+7029042,
+58546
+],
+"Demurrage is two steps behind you. Keep moving.": [
+7092388,
+65760
+],
+"Demurrage gets you in one tick. Move. Now.": [
+7162948,
+61023
+],
+"Demurrage gets you in two ticks. Move, or put it to sleep.": [
+7228771,
+80557
+],
+"Demurrage gets you in three ticks. Move, or put it to sleep.": [
+7314128,
+83442
+],
+"Demurrage is next door. That one doesn't report you. It kills you.": [
+7402370,
+87574
+],
+"Demurrage is next door. Stay away from it.": [
+7494744,
+56887
+],
+"Tallyman is back in one tick. Don't be here.": [
+7556431,
+58010
+],
+"Tallyman is next door. I can't tell where it is going.": [
+7619241,
+70347
+],
+"Stevedore is back in one tick. Don't be here.": [
+7694388,
+59834
+],
+"Stevedore is next door. I can't tell where it is going.": [
+7759022,
+70329
+],
+"Timekeeper is back in one tick. Don't be here.": [
+7834151,
+60261
+],
+"Timekeeper is next door. I can't tell where it is going.": [
+7899212,
+70921
+],
+"Demurrage is back in one tick. Don't be here.": [
+7974933,
+56970
+],
+"Demurrage is next door. I can't tell where it is going.": [
+8036703,
+69301
+],
+"Public Quay has closed.": [
+8110804,
+31925
+],
+"Public Quay is one step away.": [
+8147529,
+42826
+],
+"Public Quay is two steps away.": [
+8195155,
+42249
+],
+"Public Quay is three steps away.": [
+8242204,
+44007
+],
+"Public Quay is four steps away.": [
+8291011,
+42313
+],
+"Public Quay is five steps away.": [
+8338124,
+44006
+],
+"Public Quay is six steps away.": [
+8386930,
+41781
+],
+"Public Quay is seven steps away.": [
+8433511,
+45806
+],
+"Public Quay is eight steps away.": [
+8484117,
+41669
+],
+"Public Quay is nine steps away.": [
+8530586,
+43323
+],
+"Public Quay is ten steps away.": [
+8578709,
+42849
+],
+"Public Quay is eleven steps away.": [
+8626358,
+50026
+],
+"Public Quay is twelve steps away.": [
+8681184,
+45314
+],
+"Public Quay is thirteen steps away.": [
+8731298,
+47607
+],
+"Public Quay is fourteen steps away.": [
+8783705,
+48206
+],
+"Public Quay is fifteen steps away.": [
+8836711,
+45849
+],
+"Public Quay is 16 steps away.": [
+8887360,
+48225
+],
+"Public Quay closes in two ticks, and it is one step away. Run.": [
+8940385,
+95689
+],
+"Public Quay closes in three ticks, and it is one step away. Run.": [
+9040874,
+96288
+],
+"Public Quay closes in three ticks, and it is two steps away. Run.": [
+9141962,
+96895
+],
+"Public Quay closes in four ticks, and it is two steps away. Run.": [
+9243657,
+96272
+],
+"Public Quay closes in four ticks, and it is three steps away. Run.": [
+9344729,
+99914
+],
+"Public Quay closes in five ticks, and it is three steps away. Run.": [
+9449443,
+101715
+],
+"Public Quay closes in five ticks, and it is four steps away. Run.": [
+9555958,
+100512
+],
+"Public Quay closes in six ticks, and it is four steps away. Run.": [
+9661270,
+101118
+],
+"Public Quay closes in six ticks, and it is five steps away. Run.": [
+9767188,
+103506
+],
+"Public Quay closes in seven ticks, and it is five steps away. Run.": [
+9875494,
+105246
+],
+"Public Quay closes in seven ticks, and it is six steps away. Run.": [
+9985540,
+101718
+],
+"Public Quay closes in eight ticks, and it is six steps away. Run.": [
+10092058,
+96319
+],
+"Public Quay closes in eight ticks, and it is seven steps away. Run.": [
+10193177,
+100494
+],
+"Public Quay closes in nine ticks, and it is seven steps away. Run.": [
+10298471,
+104045
+],
+"Public Quay closes in nine ticks, and it is eight steps away. Run.": [
+10407316,
+100491
+],
+"Rail Siding has closed.": [
+10512607,
+32757
+],
+"Rail Siding is one step away.": [
+10550164,
+40375
+],
+"Rail Siding is two steps away.": [
+10595339,
+40269
+],
+"Rail Siding is three steps away.": [
+10640408,
+42423
+],
+"Rail Siding is four steps away.": [
+10687631,
+40810
+],
+"Rail Siding is five steps away.": [
+10733241,
+42325
+],
+"Rail Siding is six steps away.": [
+10780366,
+41657
+],
+"Rail Siding is seven steps away.": [
+10826823,
+44590
+],
+"Rail Siding is eight steps away.": [
+10876213,
+40743
+],
+"Rail Siding is nine steps away.": [
+10921756,
+42082
+],
+"Rail Siding is ten steps away.": [
+10968638,
+42433
+],
+"Rail Siding is eleven steps away.": [
+11015871,
+49290
+],
+"Rail Siding is twelve steps away.": [
+11069961,
+42537
+],
+"Rail Siding is thirteen steps away.": [
+11117298,
+45338
+],
+"Rail Siding is fourteen steps away.": [
+11167436,
+45400
+],
+"Rail Siding is fifteen steps away.": [
+11217636,
+45468
+],
+"Rail Siding is 16 steps away.": [
+11267904,
+46524
+],
+"Rail Siding closes in two ticks, and it is one step away. Run.": [
+11319228,
+96742
+],
+"Rail Siding closes in three ticks, and it is one step away. Run.": [
+11420770,
+98537
+],
+"Rail Siding closes in three ticks, and it is two steps away. Run.": [
+11524107,
+98049
+],
+"Rail Siding closes in four ticks, and it is two steps away. Run.": [
+11626956,
+98100
+],
+"Rail Siding closes in four ticks, and it is three steps away. Run.": [
+11729856,
+100397
+],
+"Rail Siding closes in five ticks, and it is three steps away. Run.": [
+11835053,
+103328
+],
+"Rail Siding closes in five ticks, and it is four steps away. Run.": [
+11943181,
+103443
+],
+"Rail Siding closes in six ticks, and it is four steps away. Run.": [
+12051424,
+102325
+],
+"Rail Siding closes in six ticks, and it is five steps away. Run.": [
+12158549,
+105315
+],
+"Rail Siding closes in seven ticks, and it is five steps away. Run.": [
+12268664,
+107438
+],
+"Rail Siding closes in seven ticks, and it is six steps away. Run.": [
+12380902,
+103467
+],
+"Rail Siding closes in eight ticks, and it is six steps away. Run.": [
+12489169,
+96892
+],
+"Rail Siding closes in eight ticks, and it is seven steps away. Run.": [
+12590861,
+102163
+],
+"Rail Siding closes in nine ticks, and it is seven steps away. Run.": [
+12697824,
+105552
+],
+"Rail Siding closes in nine ticks, and it is eight steps away. Run.": [
+12808176,
+103340
+],
+"Rail Siding closes in ten ticks, and it is eight steps away. Run.": [
+12916316,
+101607
+],
+"Rail Siding closes in ten ticks, and it is nine steps away. Run.": [
+13022723,
+100978
+],
+"Rail Siding closes in eleven ticks, and it is nine steps away. Run.": [
+13128501,
+104408
+],
+"Rail Siding closes in eleven ticks, and it is ten steps away. Run.": [
+13237709,
+105229
+],
+"Rail Siding closes in twelve ticks, and it is ten steps away. Run.": [
+13347738,
+102277
+],
+"Rail Siding closes in twelve ticks, and it is eleven steps away. Run.": [
+13454815,
+108148
+],
+"Rail Siding closes in thirteen ticks, and it is eleven steps away. Run.": [
+13567763,
+111616
+],
+"Rail Siding closes in thirteen ticks, and it is twelve steps away. Run.": [
+13684179,
+108233
+],
+"Rail Siding closes in fourteen ticks, and it is twelve steps away. Run.": [
+13797212,
+108262
+],
+"Rail Siding closes in fourteen ticks, and it is thirteen steps away. Run.": [
+13910274,
+112473
+],
+"Rail Siding closes in fifteen ticks, and it is thirteen steps away. Run.": [
+14027547,
+110709
+],
+"Rail Siding closes in fifteen ticks, and it is fourteen steps away. Run.": [
+14143056,
+113729
+],
+"Rail Siding closes in 16 ticks, and it is fourteen steps away. Run.": [
+14261585,
+114828
+],
+"Rail Siding closes in 16 ticks, and it is fifteen steps away. Run.": [
+14381213,
+113132
+],
+"Dispatch is locked. Your Breaker can open it.": [
+14499145,
+58933
+],
+"Manifests is locked. Your Breaker can open it.": [
+14562878,
+64606
+],
+"The Ledger is locked. Your Breaker can open it.": [
+14632284,
+58088
+],
+"Tape Cellar is locked. Your Breaker can open it.": [
+14695172,
+61844
+]
+}

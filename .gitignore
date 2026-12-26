@@ -6,6 +6,9 @@ xcuserdata/
 /dist/
 *.blend1
 __pycache__/
+# The speech model and its Python, 1.2 GB, see voices/make_voices.py
+/voices/model/
+/voices/venv/
 
 # Beads / Dolt files (added by bd init)
 .dolt/

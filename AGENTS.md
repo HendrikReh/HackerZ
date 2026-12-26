@@ -38,7 +38,7 @@ A change is done when:
 2. You have seen it in the running app, if it can be seen. Look at 1240×740, the smallest window, and at 2490×1801, Hendrik's own. Stay in the 3D view for at least 6 seconds: its faults come late.
 3. The README still tells the truth.
 
-If you changed a phrase, a lesson, a line of the enemy, or the name of a node or of ICE, the recorded voices lack it and a test says so. `voices/make_voices.py` generates them again. It needs a download of about 2 GB, so ask first.
+If you changed a phrase, a lesson, a line of the enemy, or the name of a node or of ICE, the recorded voices lack it and a test says so. `voices/venv/bin/python voices/make_voices.py voices/model` records what is missing. The speech model and its Python stay in those two folders, which git ignores. If they are gone, they are a download of about 1.2 GB, so ask first.
 
 ## Hendrik's Mac
 

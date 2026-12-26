@@ -165,19 +165,25 @@ func playClumsily(_ scenario: Scenario, _ seed: UInt64, _ follow: ([Event], Game
     /// If this fails, run voices/make_voices.py again. For the hologram alone, voices/make_hologram.py is enough.
     @Test(arguments: ["heart", "emma", "michael", "george", "hologram", "marrow", "house"]) func everythingIsRecorded(speaker: String) throws {
         let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/HackerZ/Resources/Voices")
-        let index = try JSONDecoder().decode([String: [Int]].self, from: Data(contentsOf: folder.appending(path: speaker + ".json")))
+        // What was written later is in files of its own: heart, heart-2, heart-3.
+        var parts = [speaker]
+        while FileManager.default.fileExists(atPath: folder.appending(path: "\(speaker)-\(parts.count + 1).json").path) { parts.append("\(speaker)-\(parts.count + 1)") }
+        let indexes = try parts.map { try JSONDecoder().decode([String: [Int]].self, from: Data(contentsOf: folder.appending(path: $0 + ".json"))) }
         // Marrow has the tutorial and the house its own lines, the others share the deck.
-        let isMarrow = speaker == "marrow", jobs = try Contract.jobs(memories: scenario.memories)
-        let wanted = Set(isMarrow ? Course.script : speaker == "house" ? House.script : Phrasebook.script(for: [scenario] + jobs)), recorded = Set(index.keys)
+        let isMarrow = speaker == "marrow", jobs = try Contract.jobs(memories: scenario.memories) + Contract.leads(memories: scenario.memories)
+        let wanted = Set(isMarrow ? Course.script : speaker == "house" ? House.script : Phrasebook.script(for: [scenario] + jobs)), recorded = Set(indexes.flatMap(\.keys))
         #expect(wanted.subtracting(recorded).isEmpty, "missing: \(wanted.subtracting(recorded).sorted())")
         #expect(recorded.subtracting(wanted).isEmpty, "no longer said: \(recorded.subtracting(wanted).sorted())")
+        #expect(recorded.count == indexes.reduce(0) { $0 + $1.count }, "recorded twice")
 
-        let file = try AVAudioFile(forReading: folder.appending(path: speaker + ".m4a"))
-        #expect(file.processingFormat.sampleRate == 24_000 && file.processingFormat.channelCount == 1)
         // Nobody says anything in less than half a second. The deck keeps it short, a lesson takes longer.
         let lengths = 12_000...(isMarrow ? 600_000 : 192_000)
-        for (phrase, place) in index {
-            #expect(lengths.contains(place[1]) && place[0] + place[1] <= Int(file.length), "\(phrase)")
+        for (part, index) in zip(parts, indexes) {
+            let file = try AVAudioFile(forReading: folder.appending(path: part + ".m4a"))
+            #expect(file.processingFormat.sampleRate == 24_000 && file.processingFormat.channelCount == 1)
+            for (phrase, place) in index {
+                #expect(lengths.contains(place[1]) && place[0] + place[1] <= Int(file.length), "\(phrase)")
+            }
         }
     }
 

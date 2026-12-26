@@ -1,8 +1,9 @@
 """Turns Emma's recordings into the hologram, the fifth voice of the deck.
 
-    python voices/make_hologram.py
+    python voices/make_hologram.py [--again]
 
-Needed again whenever emma.m4a has changed. make_voices.py runs it by itself after recording her.
+Needed again whenever there is something new from Emma. make_voices.py runs it by itself after recording her.
+Every file of hers becomes one of the hologram's, and those that are there stay as they are, unless it says --again.
 Two of her, a hair apart, and a pale octave above, a little slower than she speaks. Needs ffmpeg and nothing else.
 """
 
@@ -11,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import wave
 
@@ -51,9 +53,24 @@ def hologram(clip):
     return sound[:end + RATE // 40]
 
 
-def main():
-    emma = ffmpeg("-i", str(FOLDER / "emma.m4a"))
-    places = json.loads((FOLDER / "emma.json").read_text())
+def write(path, index):
+    path.write_text(json.dumps(index, indent=0, ensure_ascii=False) + "\n")
+
+
+def main(again):
+    if again:
+        for path in FOLDER.glob("hologram*"):
+            path.unlink()
+    for path in sorted(FOLDER.glob("emma*.json")):
+        name = path.stem.replace("emma", "hologram")
+        places, there = json.loads(path.read_text()), FOLDER / f"{name}.json"
+        if there.exists():
+            write(there, {phrase: place for phrase, place in json.loads(there.read_text()).items() if phrase in places})
+        else:
+            make(name, ffmpeg("-i", str(path.with_suffix(".m4a"))), places)
+
+
+def make(name, emma, places):
     with ThreadPoolExecutor() as pool:
         clips = list(pool.map(lambda place: hologram(emma[place[0]:place[0] + place[1]]), places.values()))
     loud = [value * value for clip in clips for value in clip if abs(value) > 0.01]
@@ -71,10 +88,10 @@ def main():
             file.setsampwidth(2)
             file.setframerate(RATE)
             file.writeframes(array("h", (round(value * 32_767) for value in everything)).tobytes())
-        subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", "-b", "48000", path, FOLDER / "hologram.m4a"], check=True)
-    (FOLDER / "hologram.json").write_text(json.dumps(index, indent=0, ensure_ascii=False) + "\n")
-    print(f"hologram: {len(index)} phrases, {len(everything) / RATE / 60:.1f} minutes, {(FOLDER / 'hologram.m4a').stat().st_size / 1e6:.1f} MB")
+        subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", "-b", "48000", path, FOLDER / f"{name}.m4a"], check=True)
+    write(FOLDER / f"{name}.json", index)
+    print(f"{name}: {len(index)} phrases, {len(everything) / RATE / 60:.1f} minutes, {(FOLDER / f'{name}.m4a').stat().st_size / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":
-    main()
+    main("--again" in sys.argv)

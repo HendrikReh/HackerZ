@@ -232,26 +232,35 @@ final class Voice {
     }
 }
 
-/// All phrases of one speaker in one file, and where each of them is.
+/// All phrases of one speaker, and where each of them is. What was recorded later is in files of its own: heart, heart-2, heart-3.
 private struct Recording {
     static let rate = 24_000.0
     static let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1)
-    private let file: AVAudioFile
+    private let files: [AVAudioFile]
     /// Start and length, counted in samples.
-    private let index: [String: [Int]]
+    private let index: [String: (file: Int, start: Int, length: Int)]
 
     init(_ name: String) throws {
         guard let folder = Resources.folder("Voices") else { throw CocoaError(.fileNoSuchFile) }
-        file = try AVAudioFile(forReading: folder.appending(path: name + ".m4a"))
-        index = try JSONDecoder().decode([String: [Int]].self, from: Data(contentsOf: folder.appending(path: name + ".json")))
+        var files: [AVAudioFile] = [], index: [String: (file: Int, start: Int, length: Int)] = [:]
+        var part = name
+        repeat {
+            for (phrase, place) in try JSONDecoder().decode([String: [Int]].self, from: Data(contentsOf: folder.appending(path: part + ".json"))) where place.count == 2 {
+                index[phrase] = (files.count, place[0], place[1])
+            }
+            files.append(try AVAudioFile(forReading: folder.appending(path: part + ".m4a")))
+            part = "\(name)-\(files.count + 1)"
+        } while FileManager.default.fileExists(atPath: folder.appending(path: part + ".json").path)
+        self.files = files
+        self.index = index
     }
 
     /// With a little silence after it, so that the next one does not follow too closely.
     func clip(_ phrase: String, pause: Double) throws -> AVAudioPCMBuffer? {
-        guard let place = index[phrase], place.count == 2 else { return nil }
-        let length = AVAudioFrameCount(place[1])
+        guard let place = index[phrase] else { return nil }
+        let file = files[place.file], length = AVAudioFrameCount(place.length)
         guard let clip = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: length + AVAudioFrameCount(Self.rate * pause)) else { return nil }
-        file.framePosition = AVAudioFramePosition(place[0])
+        file.framePosition = AVAudioFramePosition(place.start)
         try file.read(into: clip, frameCount: length)
         let read = Int(clip.frameLength)
         clip.frameLength = clip.frameCapacity

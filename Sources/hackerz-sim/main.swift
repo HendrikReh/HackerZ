@@ -39,7 +39,7 @@ func spread(_ values: [Int]) -> String {
 
 // Every phrase the voices have to know, one per line. For voices/make_voices.py.
 if CommandLine.arguments.contains("--phrases") {
-    for phrase in Phrasebook.script(for: [scenario] + jobs) { print(phrase) }
+    for phrase in Phrasebook.script(for: [scenario] + jobs + leads) { print(phrase) }
     exit(0)
 }
 
