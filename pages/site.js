@@ -48,7 +48,7 @@ follow();
 // The workbench. Same numbers as in the game, for a player who still has all five memories.
 const parts = {
   breaker: { size: 3, noise: 14, work: 6, about: 'Opens locks, one after the other. Hard work for the processor.' },
-  leech: { size: 2, noise: 8, work: 2, about: 'Copies data. The only way to take the record. You always forget the Leech.' },
+  leech: { size: 2, noise: 8, work: 2, about: 'Copies data. The only way to take anything with you. You always forget the Leech.' },
   lull: { size: 2, noise: 5, work: 0, about: 'Puts guards to sleep, and nobody hears your other programs in that room.' },
   bare: { size: 0, noise: 1, about: 'No mask. Loud, and they learn what it does twice as quickly.' },
   mirror: { size: 1, noise: .35, about: 'Poses as staff. Needs a badge that holds, and staff do not go everywhere.' },

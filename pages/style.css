@@ -112,6 +112,8 @@ fieldset:last-child { margin-bottom: 0; }
 .cast h3 { margin-top: 18px; font-size: 1.4rem; }
 .cast li:nth-child(-n+2) h3 { color: var(--red); }
 .cast li:nth-child(3) h3 { color: var(--amber); }
+.cast.jobs li h3 { color: var(--green); }
+.jobs h3 small { display: block; margin-top: 4px; font-size: .95rem; font-weight: 500; color: var(--amber); }
 
 /* Voices */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin-top: 44px; }

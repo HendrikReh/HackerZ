@@ -71,7 +71,7 @@ The game asks before it closes. Only the tutorial has to start over after that.
   Colours come from object names: `edge…` glows in the colour of its state, `spin…` glows and turns, `core…` is dark, `light…` is white.
 - **Difficulty:** the numbers in `Balance` in `Sources/HackerZCore/Program.swift`.
 - **Project page:** the folder `pages`. Every push to `master` that changes it publishes it. The guide and the small workbench in `site.js`
-  repeat numbers from `Balance`, so change them together. Keep it free of solutions.
+  repeat numbers from `Balance`, the shop and the jobs, so change them together. Keep it free of solutions.
 
 ## Check
 
