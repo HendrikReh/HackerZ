@@ -1,954 +1,2098 @@
 {
 "That badge is burnt. No more Mirrors tonight.": [
 4800,
-63949
+63931
 ],
 "Wrong phrase, and everybody heard it. The answer is in the files.": [
-73549,
-92110
+73531,
+92118
 ],
 "You have your things back. Rest well, whoever that was.": [
-170459,
-74614
+170449,
+74620
 ],
 "You have it. Now get out.": [
-249873,
-34744
+249869,
+34855
 ],
 "At a hundred they lock the house.": [
-289417,
-40706
+289524,
+40572
 ],
 "Know your way out.": [
-334923,
-24991
+334896,
+25029
 ],
 "One loud thing, and they lock the house.": [
-364714,
-52590
+364725,
+52589
 ],
 "This is it. Start the Leech, and stay with it.": [
-422104,
-58756
+422114,
+58758
 ],
 "This is it, and you have no Leech. Remember the way, and come back with one.": [
-485660,
-103590
+485672,
+103655
 ],
 "You are in, without a Leech. Then we are only looking today.": [
-594050,
-83924
+594127,
+83796
 ],
 "I watch them, you watch the doors.": [
-682774,
-43951
+682723,
+43950
 ],
 "There are files here. They are worth two ticks.": [
-731525,
-57274
+731473,
+57277
+],
+"Something in here is worth money. A Leech would take it along.": [
+793550,
+84226
 ],
 "I see no way out from here.": [
-793599,
-35209
+882576,
+35215
 ],
 "The way out is right here.": [
-833608,
-32330
+922591,
+32912
 ],
 "Lockdown. Mortician is loose.": [
-870738,
-44838
+960303,
+44826
 ],
 "The Vault opens to a phrase. If you have read enough, just say it.": [
-920376,
-84628
+1009929,
+84621
 ],
 "You are in. I count one sentry, and something worse.": [
-1009804,
-73989
+1099350,
+74028
 ],
 "You are in. I count two sentries, and something worse.": [
-1088593,
-74003
+1178178,
+74002
 ],
 "You are in. I count three sentries, and something worse.": [
-1167396,
-75802
+1256980,
+75800
 ],
 "You are in. Your last body is still at Street Gate. So are its programs.": [
-1247998,
-110355
+1337580,
+110471
 ],
 "You are in. Your last body is still at Reception. So are its programs.": [
-1363153,
-108897
+1452851,
+108899
 ],
 "You are in. Your last body is still at Mailroom. So are its programs.": [
-1476850,
-103596
+1566550,
+103594
 ],
 "You are in. Your last body is still at Shift Office. So are its programs.": [
-1585246,
-112955
+1674944,
+112956
 ],
 "You are in. Your last body is still at Main Corridor. So are its programs.": [
-1703001,
-113283
+1792700,
+113373
 ],
 "You are in. Your last body is still at Compliance. So are its programs.": [
-1821084,
-107062
+1910873,
+107063
 ],
 "You are in. Your last body is still at Maintenance. So are its programs.": [
-1932946,
-108458
+2022736,
+108330
 ],
 "You are in. Your last body is still at Service Hatch. So are its programs.": [
-2046204,
-113145
+2135866,
+113147
 ],
 "You are in. Your last body is still at Dead Sector. So are its programs.": [
-2164149,
-112706
+2253813,
+112704
 ],
 "You are in. Your last body is still at Cold Aisle. So are its programs.": [
-2281655,
+2371317,
 107262
 ],
 "You are in. Your last body is still at Antechamber. So are its programs.": [
-2393717,
-112785
+2483379,
+112776
 ],
 "You are in. Your last body is still at The Vault. So are its programs.": [
-2511302,
-102569
+2600955,
+102499
 ],
 "Trace is at 50%.": [
-2618671,
-37899
+2708254,
+38445
 ],
 "Trace is at 51%.": [
-2661370,
+2751499,
 42043
 ],
 "Trace is at 52%.": [
-2708213,
+2798342,
 40755
 ],
 "Trace is at 53%.": [
-2753768,
-41404
+2843897,
+41401
 ],
 "Trace is at 54%.": [
-2799972,
-43455
+2890098,
+43435
 ],
 "Trace is at 55%.": [
-2848227,
+2938333,
 42750
 ],
 "Trace is at 56%.": [
-2895777,
+2985883,
 44709
 ],
 "Trace is at 57%.": [
-2945286,
-46119
+3035392,
+46118
 ],
 "Trace is at 58%.": [
-2996205,
-43026
+3086310,
+43025
 ],
 "Trace is at 59%.": [
-3044031,
-41427
+3134135,
+41428
 ],
 "Trace is at 60%.": [
-3090258,
-37785
+3180363,
+37784
 ],
 "Trace is at 61%.": [
-3132843,
-44682
+3222947,
+44679
 ],
 "Trace is at 62%.": [
-3182325,
-42683
+3272426,
+42678
 ],
 "Trace is at 63%.": [
-3229808,
+3319904,
 43211
 ],
 "Trace is at 64%.": [
-3277819,
+3367915,
 45848
 ],
 "Trace is at 65%.": [
-3328467,
-45013
+3418563,
+45191
 ],
 "Trace is at 66%.": [
-3378280,
+3468554,
 44440
 ],
 "Trace is at 67%.": [
-3427520,
-48871
+3517794,
+48874
 ],
 "Trace is at 68%.": [
-3481191,
-42664
+3571468,
+42719
 ],
 "Trace is at 69%.": [
-3528655,
-43209
+3618987,
+43214
 ],
 "Trace is at 70%.": [
-3576664,
-37606
+3667001,
+38210
 ],
 "Trace is at 71%.": [
-3619070,
+3710011,
 42700
 ],
 "Trace is at 72%.": [
-3666570,
-42012
+3757511,
+42009
 ],
 "Trace is at 73%.": [
-3713382,
-43264
+3804320,
+43263
 ],
 "Trace is at 74%.": [
-3761446,
-45095
+3852383,
+45094
 ],
 "Trace is at 75%.": [
-3811341,
-43842
+3902277,
+43841
 ],
 "Trace is at 76%.": [
-3859983,
-43197
+3950918,
+43195
 ],
 "Trace is at 77%.": [
-3907980,
-48508
+3998913,
+48509
 ],
 "Trace is at 78%.": [
-3961288,
+4052222,
 42016
 ],
 "Trace is at 79%.": [
-4008104,
-43286
+4099038,
+43282
 ],
 "Trace is at 80%.": [
-4056190,
-37016
+4147120,
+37021
 ],
 "Trace is at 81%.": [
-4098006,
+4188941,
 41884
 ],
 "Trace is at 82%.": [
-4144690,
-41215
+4235625,
+41241
 ],
 "Trace is at 83%.": [
-4190705,
+4281666,
 42483
 ],
 "Trace is at 84%.": [
-4237988,
+4328949,
 43083
 ],
 "Trace is at 85%.": [
-4285871,
-40849
+4376832,
+40890
 ],
 "Trace is at 86%.": [
-4331520,
+4422522,
 41131
 ],
 "Trace is at 87%.": [
-4377451,
-43751
+4468453,
+43750
 ],
 "Trace is at 88%.": [
-4426002,
+4517003,
 41884
 ],
 "Trace is at 89%.": [
-4472686,
-40774
+4563687,
+40773
 ],
 "Trace is at 90%.": [
-4518260,
-36679
+4609260,
+36678
 ],
 "Trace is at 91%.": [
-4559739,
-42319
+4650738,
+42299
 ],
 "Trace is at 92%.": [
-4606858,
-42020
+4697837,
+42011
 ],
 "Trace is at 93%.": [
-4653678,
+4744648,
 43870
 ],
 "Trace is at 94%.": [
-4702348,
+4793318,
 45734
 ],
 "Trace is at 95%.": [
-4752882,
-44481
+4843852,
+44479
 ],
 "Trace is at 96%.": [
-4802163,
-44950
+4893131,
+44949
 ],
 "Trace is at 97%.": [
-4851913,
+4942880,
 47521
 ],
 "Trace is at 98%.": [
-4904234,
-45476
+4995201,
+45301
 ],
 "Trace is at 99%.": [
-4954510,
-43708
+5045302,
+43885
 ],
 "One tick to lockdown.": [
-5003018,
-31401
+5093987,
+31398
 ],
 "Two ticks to lockdown.": [
-5039219,
-32263
+5130185,
+32261
 ],
 "Three ticks to lockdown.": [
-5076282,
+5167246,
 34634
 ],
 "Usher has seen you. You have three ticks to disappear.": [
-5115716,
-74877
+5206680,
+74834
 ],
 "Usher heard that and heads for Street Gate.": [
-5195393,
-56140
+5286314,
+56141
 ],
 "Usher heard that and heads for Reception.": [
-5256333,
-58041
+5347255,
+58036
 ],
 "Usher heard that and heads for Mailroom.": [
-5319174,
-52000
+5410091,
+51999
 ],
 "Usher heard that and heads for Shift Office.": [
-5375974,
-63955
+5466890,
+63887
 ],
 "Usher heard that and heads for Main Corridor.": [
-5444729,
-63940
+5535577,
+63938
 ],
 "Usher heard that and heads for Compliance.": [
-5513469,
-61042
+5604315,
+61137
 ],
 "Usher heard that and heads for Maintenance.": [
-5579311,
-58263
+5670252,
+58261
 ],
 "Usher heard that and heads for Service Hatch.": [
-5642374,
+5733313,
 65308
 ],
 "Usher heard that and heads for Dead Sector.": [
-5712482,
+5803421,
 62116
 ],
 "Usher heard that and heads for Cold Aisle.": [
-5779398,
-54477
+5870337,
+54647
 ],
 "Usher heard that and heads for Antechamber.": [
-5838675,
-63375
+5929784,
+63374
 ],
 "Usher heard that and heads for The Vault.": [
-5906850,
-55888
+5997958,
+55887
 ],
 "Careful. Usher is here in one tick.": [
-5967538,
+6058645,
 48916
 ],
 "Usher is coming. One tick.": [
-6021254,
-41853
+6112361,
+41847
 ],
 "One tick, then Usher is here.": [
-6067907,
-38893
+6159008,
+38891
 ],
 "Careful. Usher is here in two ticks.": [
-6111600,
-48780
+6202699,
+48767
 ],
 "Usher is coming. Two ticks.": [
-6165180,
+6256266,
 38958
 ],
 "Two ticks, then Usher is here.": [
-6208938,
-39648
+6300024,
+38728
 ],
 "Matron has seen you. You have three ticks to disappear.": [
-6253386,
-77824
+6343552,
+77798
 ],
 "Matron heard that and heads for Street Gate.": [
-6336010,
-56621
+6426150,
+56617
 ],
 "Matron heard that and heads for Reception.": [
-6397431,
-60300
+6487567,
+60296
 ],
 "Matron heard that and heads for Mailroom.": [
-6462531,
-53552
+6552663,
+53059
 ],
 "Matron heard that and heads for Shift Office.": [
-6520883,
-65627
+6610522,
+65696
 ],
 "Matron heard that and heads for Main Corridor.": [
-6591310,
-66167
+6681018,
+66173
 ],
 "Matron heard that and heads for Compliance.": [
-6662277,
-62785
+6751991,
+62662
 ],
 "Matron heard that and heads for Maintenance.": [
-6729862,
-59259
+6819453,
+59257
 ],
 "Matron heard that and heads for Service Hatch.": [
-6793921,
-65082
+6883510,
+65181
 ],
 "Matron heard that and heads for Dead Sector.": [
-6863803,
-64478
+6953491,
+64382
 ],
 "Matron heard that and heads for Cold Aisle.": [
-6933081,
-56957
+7022673,
+56949
 ],
 "Matron heard that and heads for Antechamber.": [
-6994838,
-65137
+7084422,
+65108
 ],
 "Matron heard that and heads for The Vault.": [
-7064775,
-57533
+7154330,
+57366
 ],
 "Careful. Matron is here in one tick.": [
-7127108,
-53120
+7216496,
+53130
 ],
 "Matron is coming. One tick.": [
-7185028,
-45833
+7274426,
+45835
 ],
 "One tick, then Matron is here.": [
-7235661,
-41143
+7325061,
+42023
 ],
 "Careful. Matron is here in two ticks.": [
-7281604,
+7371884,
 51170
 ],
 "Matron is coming. Two ticks.": [
-7337574,
-44012
+7427854,
+44031
 ],
 "Two ticks, then Matron is here.": [
-7386386,
-41936
+7476685,
+41937
 ],
 "Orderly has seen you. You have three ticks to disappear.": [
-7433122,
-78186
+7523422,
+78251
 ],
 "Orderly heard that and heads for Street Gate.": [
-7516108,
-58458
+7606473,
+58451
 ],
 "Orderly heard that and heads for Reception.": [
-7579366,
+7669724,
 60144
 ],
 "Orderly heard that and heads for Mailroom.": [
-7644310,
+7734668,
 53677
 ],
 "Orderly heard that and heads for Shift Office.": [
-7702787,
-65851
+7793145,
+65826
 ],
 "Orderly heard that and heads for Main Corridor.": [
-7773438,
-66085
+7863771,
+66106
 ],
 "Orderly heard that and heads for Compliance.": [
-7844323,
-63535
+7934677,
+63507
 ],
 "Orderly heard that and heads for Maintenance.": [
-7912658,
-60611
+8002984,
+60622
 ],
 "Orderly heard that and heads for Service Hatch.": [
-7978069,
+8068406,
 67581
 ],
 "Orderly heard that and heads for Dead Sector.": [
-8050450,
-64400
+8140787,
+64401
 ],
 "Orderly heard that and heads for Cold Aisle.": [
-8119650,
-56887
+8209988,
+56898
 ],
 "Orderly heard that and heads for Antechamber.": [
-8181337,
-65634
+8271686,
+65636
 ],
 "Orderly heard that and heads for The Vault.": [
-8251771,
-58881
+8342122,
+58842
 ],
 "Careful. Orderly is here in one tick.": [
-8315452,
-54316
+8405764,
+54324
 ],
 "Orderly is coming. One tick.": [
-8374568,
-47066
+8464888,
+47074
 ],
 "One tick, then Orderly is here.": [
-8426434,
-41063
+8516762,
+41130
 ],
 "Careful. Orderly is here in two ticks.": [
-8472297,
-52474
+8562692,
+52505
 ],
 "Orderly is coming. Two ticks.": [
-8529571,
-45024
+8619997,
+45029
 ],
 "Two ticks, then Orderly is here.": [
-8579395,
-41154
+8669826,
+41954
 ],
 "Mortician is right behind you. Keep moving.": [
-8625349,
-63595
+8716580,
+63596
 ],
 "Mortician is two steps behind you. Keep moving.": [
-8693744,
+8784976,
 70977
 ],
 "Mortician gets you in one tick. Move. Now.": [
-8769521,
-70819
+8860753,
+70758
 ],
 "Mortician gets you in two ticks. Move, or put it to sleep.": [
-8845140,
+8936311,
 86373
 ],
 "Mortician gets you in three ticks. Move, or put it to sleep.": [
-8936313,
-91197
+9027484,
+88133
 ],
 "Mortician is next door. That one doesn't report you. It kills you.": [
-9032310,
-98135
+9120417,
+98128
 ],
 "Mortician is next door. Stay away from it.": [
-9135245,
-63627
+9223345,
+63628
 ],
 "Usher is back in one tick. Don't be here.": [
-9203672,
-57990
+9291773,
+57966
 ],
 "Usher is next door. I can't tell where it is going.": [
-9266462,
-71967
+9354539,
+71910
 ],
 "Matron is back in one tick. Don't be here.": [
-9343229,
-59773
+9431249,
+59192
 ],
 "Matron is next door. I can't tell where it is going.": [
-9407802,
-74683
+9495241,
+74680
 ],
 "Orderly is back in one tick. Don't be here.": [
-9487285,
-61392
+9574721,
+61385
 ],
 "Orderly is next door. I can't tell where it is going.": [
-9553477,
-76889
+9640906,
+76870
 ],
 "Mortician is back in one tick. Don't be here.": [
-9635166,
-63451
+9722576,
+64062
 ],
 "Mortician is next door. I can't tell where it is going.": [
-9703417,
-78265
+9791438,
+78270
 ],
 "They have noticed your Breaker. It is louder now.": [
-9786482,
-63578
+9874508,
+63594
 ],
 "They know your Breaker well. Use something else.": [
-9854860,
-62919
+9942902,
+63002
 ],
 "Breaker is blocked. It won't work again today.": [
-9922579,
-62662
+10010704,
+62663
 ],
 "They have noticed your Leech. It is louder now.": [
-9990041,
-60628
+10078167,
+60626
 ],
 "They know your Leech well. Use something else.": [
-10055469,
-58375
+10143593,
+58455
 ],
 "Leech is blocked. It won't work again today.": [
-10118644,
-61120
+10206848,
+61118
 ],
 "They have noticed your Lull. It is louder now.": [
-10184564,
-61308
+10272766,
+62307
 ],
 "They know your Lull well. Use something else.": [
-10250672,
+10339873,
 59638
 ],
 "Lull is blocked. It won't work again today.": [
-10315110,
-60241
+10404311,
+60177
 ],
 "They have noticed your Mirror trick. It is louder now.": [
-10380151,
-71369
+10469288,
+71370
 ],
 "They know your Mirror trick well. Use something else.": [
-10456320,
-68503
+10545458,
+68506
 ],
 "Mirror is blocked. It won't work again today.": [
-10529623,
-63139
+10618764,
+63133
 ],
 "They have noticed your Drift trick. It is louder now.": [
-10597562,
-67454
+10686697,
+67427
 ],
 "They know your Drift trick well. Use something else.": [
-10669816,
-67945
+10758924,
+67936
 ],
 "Drift is blocked. It won't work again today.": [
-10742561,
-62310
+10831660,
+62302
 ],
 "They have noticed your Planted trick. It is louder now.": [
-10809671,
-74512
+10898762,
+74424
 ],
 "They know your Planted trick well. Use something else.": [
-10888983,
-71641
+10977986,
+71625
 ],
 "Planted is blocked. It won't work again today.": [
-10965424,
+11054411,
 64126
 ],
 "They have noticed your Relay trick. It is louder now.": [
-11034350,
-71923
+11123337,
+71915
 ],
 "They know your Relay trick well. Use something else.": [
-11111073,
-67357
+11200052,
+67351
 ],
 "Relay is blocked. It won't work again today.": [
-11183230,
-64382
+11272203,
+64386
 ],
 "Street Gate has closed.": [
-11252412,
-33018
+11341389,
+33017
 ],
 "Street Gate is one step away.": [
-11290230,
+11379206,
 43655
 ],
 "Street Gate is two steps away.": [
-11338685,
+11427661,
 41981
 ],
 "Street Gate is three steps away.": [
-11385466,
-43847
+11474442,
+43846
 ],
 "Street Gate is four steps away.": [
-11434113,
+11523088,
 43649
 ],
 "Street Gate is five steps away.": [
-11482562,
-45526
+11571537,
+45527
 ],
 "Street Gate is six steps away.": [
-11532888,
-43062
+11621864,
+43151
 ],
 "Street Gate is seven steps away.": [
-11580750,
-47328
+11669815,
+47102
 ],
 "Street Gate is eight steps away.": [
-11632878,
+11721717,
 42393
 ],
 "Street Gate is nine steps away.": [
-11680071,
+11768910,
 44276
 ],
 "Street Gate is ten steps away.": [
-11729147,
-43872
+11817986,
+44405
 ],
 "Street Gate is eleven steps away.": [
-11777819,
-48744
+11867191,
+48718
 ],
 "Street Gate closes in two ticks, and it is one step away. Run.": [
-11831363,
-95529
+11920709,
+95692
 ],
 "Street Gate closes in three ticks, and it is one step away. Run.": [
-11931692,
-98109
+12021201,
+98105
 ],
 "Street Gate closes in three ticks, and it is two steps away. Run.": [
-12034601,
+12124106,
 97442
 ],
 "Street Gate closes in four ticks, and it is two steps away. Run.": [
-12136843,
-97455
+12226348,
+97449
 ],
 "Street Gate closes in four ticks, and it is three steps away. Run.": [
-12239098,
-98654
+12328597,
+98953
 ],
 "Street Gate closes in five ticks, and it is three steps away. Run.": [
-12342552,
-100454
+12432350,
+100441
 ],
 "Street Gate closes in five ticks, and it is four steps away. Run.": [
-12447806,
-101055
+12537591,
+101353
 ],
 "Street Gate closes in six ticks, and it is four steps away. Run.": [
-12553661,
-100773
+12643744,
+100788
 ],
 "Street Gate closes in six ticks, and it is five steps away. Run.": [
-12659234,
-102412
+12749332,
+102525
 ],
 "Street Gate closes in seven ticks, and it is five steps away. Run.": [
-12766446,
-104635
+12856657,
+104338
 ],
 "Street Gate closes in seven ticks, and it is six steps away. Run.": [
-12875881,
-101874
+12965795,
+101578
 ],
 "Service Hatch has closed.": [
-12982555,
+13072173,
 34719
 ],
 "Service Hatch is one step away.": [
-13022074,
-45862
+13111692,
+45759
 ],
 "Service Hatch is two steps away.": [
-13072736,
-43764
+13162251,
+43709
 ],
 "Service Hatch is three steps away.": [
-13121300,
-44189
+13210760,
+44191
 ],
 "Service Hatch is four steps away.": [
-13170289,
-45521
+13259751,
+44723
 ],
 "Service Hatch is five steps away.": [
-13220610,
-46587
+13309274,
+46588
 ],
 "Service Hatch is six steps away.": [
-13271997,
-44625
+13360662,
+44803
 ],
 "Service Hatch is seven steps away.": [
-13321422,
+13410265,
 49126
 ],
 "Service Hatch is eight steps away.": [
-13375348,
+13464191,
 44392
 ],
 "Service Hatch is nine steps away.": [
-13424540,
-46021
+13513383,
+46007
 ],
 "Service Hatch is ten steps away.": [
-13475361,
-45563
+13564190,
+45588
 ],
 "Service Hatch is eleven steps away.": [
-13525724,
+13614578,
 52317
 ],
 "Service Hatch closes in two ticks, and it is one step away. Run.": [
-13582841,
-98516
+13671695,
+98345
 ],
 "Service Hatch closes in three ticks, and it is one step away. Run.": [
-13686157,
-100230
+13774840,
+100177
 ],
 "Service Hatch closes in three ticks, and it is two steps away. Run.": [
-13791187,
-99426
-],
-"Service Hatch closes in four ticks, and it is two steps away. Run.": [
-13895413,
-100006
-],
-"Service Hatch closes in four ticks, and it is three steps away. Run.": [
-14000219,
-101997
-],
-"Service Hatch closes in five ticks, and it is three steps away. Run.": [
-14107016,
-104083
-],
-"Service Hatch closes in five ticks, and it is four steps away. Run.": [
-14215899,
-104202
-],
-"Service Hatch closes in six ticks, and it is four steps away. Run.": [
-14324901,
-103453
-],
-"Service Hatch closes in six ticks, and it is five steps away. Run.": [
-14433154,
-104772
-],
-"Service Hatch closes in seven ticks, and it is five steps away. Run.": [
-14542726,
-106749
-],
-"Service Hatch closes in seven ticks, and it is six steps away. Run.": [
-14654275,
-103163
-],
-"Service Hatch closes in eight ticks, and it is six steps away. Run.": [
-14762238,
+13879817,
 99402
 ],
+"Service Hatch closes in four ticks, and it is two steps away. Run.": [
+13984019,
+100081
+],
+"Service Hatch closes in four ticks, and it is three steps away. Run.": [
+14088900,
+102294
+],
+"Service Hatch closes in five ticks, and it is three steps away. Run.": [
+14195994,
+103761
+],
+"Service Hatch closes in five ticks, and it is four steps away. Run.": [
+14304555,
+104291
+],
+"Service Hatch closes in six ticks, and it is four steps away. Run.": [
+14413646,
+103578
+],
+"Service Hatch closes in six ticks, and it is five steps away. Run.": [
+14522024,
+104657
+],
+"Service Hatch closes in seven ticks, and it is five steps away. Run.": [
+14631481,
+106572
+],
+"Service Hatch closes in seven ticks, and it is six steps away. Run.": [
+14742853,
+103460
+],
+"Service Hatch closes in eight ticks, and it is six steps away. Run.": [
+14851113,
+99338
+],
 "Service Hatch closes in eight ticks, and it is seven steps away. Run.": [
-14866440,
-101281
+14955251,
+101408
 ],
 "Service Hatch closes in nine ticks, and it is seven steps away. Run.": [
-14972521,
-104216
+15061459,
+104212
 ],
 "Service Hatch closes in nine ticks, and it is eight steps away. Run.": [
-15081537,
-101290
+15170471,
+101291
 ],
 "Service Hatch closes in ten ticks, and it is eight steps away. Run.": [
-15187627,
-102636
+15276562,
+102612
 ],
 "Service Hatch closes in ten ticks, and it is nine steps away. Run.": [
-15295063,
-103739
+15383974,
+103745
 ],
 "Service Hatch closes in eleven ticks, and it is nine steps away. Run.": [
-15403602,
-106762
+15492519,
+106745
 ],
 "Service Hatch closes in eleven ticks, and it is ten steps away. Run.": [
-15515164,
-106153
+15604064,
+106201
 ],
 "Service Hatch closes in twelve ticks, and it is ten steps away. Run.": [
-15626117,
-102611
+15715065,
+102609
 ],
 "Service Hatch closes in twelve ticks, and it is eleven steps away. Run.": [
-15733528,
-110340
+15822474,
+110539
 ],
 "Service Hatch closes in thirteen ticks, and it is eleven steps away. Run.": [
-15848668,
-113970
+15937813,
+113890
 ],
 "Compliance is locked. Your Breaker can open it.": [
-15967438,
-68912
+16056503,
+68913
 ],
 "Dead Sector is locked. Your Breaker can open it.": [
-16041150,
-71773
+16130216,
+71614
 ],
 "Cold Aisle is locked. Your Breaker can open it.": [
-16117723,
-68437
+16206630,
+68436
 ],
 "The Vault is locked. Your Breaker can open it.": [
-16190960,
+16279866,
 63333
+],
+"Lockdown. Bailiff is loose.": [
+16347999,
+40870
+],
+"The Old Safe opens to a phrase. If you have read enough, just say it.": [
+16393669,
+92149
+],
+"You are in. Your last body is still at Shop Door. So are its programs.": [
+16490618,
+107874
+],
+"You are in. Your last body is still at The Counter. So are its programs.": [
+16603292,
+105511
+],
+"You are in. Your last body is still at Shop Window. So are its programs.": [
+16713603,
+110291
+],
+"You are in. Your last body is still at Back Room. So are its programs.": [
+16828694,
+106757
+],
+"You are in. Your last body is still at The Cellar. So are its programs.": [
+16940251,
+105397
+],
+"You are in. Your last body is still at The Old Safe. So are its programs.": [
+17050448,
+112479
+],
+"You are in. Your last body is still at Back Yard. So are its programs.": [
+17167727,
+107989
+],
+"Shopwalker has seen you. You have three ticks to disappear.": [
+17280516,
+82144
+],
+"Shopwalker heard that and heads for Shop Door.": [
+17367460,
+63529
+],
+"Shopwalker heard that and heads for The Counter.": [
+17435789,
+63807
+],
+"Shopwalker heard that and heads for Shop Window.": [
+17504396,
+65932
+],
+"Shopwalker heard that and heads for Back Room.": [
+17575128,
+63864
+],
+"Shopwalker heard that and heads for The Cellar.": [
+17643792,
+62502
+],
+"Shopwalker heard that and heads for The Old Safe.": [
+17711094,
+69389
+],
+"Shopwalker heard that and heads for Back Yard.": [
+17785283,
+63616
+],
+"Careful. Shopwalker is here in one tick.": [
+17853699,
+56081
+],
+"Shopwalker is coming. One tick.": [
+17914580,
+50352
+],
+"One tick, then Shopwalker is here.": [
+17969732,
+45919
+],
+"Careful. Shopwalker is here in two ticks.": [
+18020451,
+55136
+],
+"Shopwalker is coming. Two ticks.": [
+18080387,
+47376
+],
+"Two ticks, then Shopwalker is here.": [
+18132563,
+45842
+],
+"Bailiff is right behind you. Keep moving.": [
+18183205,
+59009
+],
+"Bailiff is two steps behind you. Keep moving.": [
+18247014,
+67674
+],
+"Bailiff gets you in one tick. Move. Now.": [
+18319488,
+65416
+],
+"Bailiff gets you in two ticks. Move, or put it to sleep.": [
+18389704,
+80749
+],
+"Bailiff gets you in three ticks. Move, or put it to sleep.": [
+18475253,
+82345
+],
+"Bailiff is next door. That one doesn't report you. It kills you.": [
+18562398,
+91808
+],
+"Bailiff is next door. Stay away from it.": [
+18659006,
+58389
+],
+"Shopwalker is back in one tick. Don't be here.": [
+18722195,
+64989
+],
+"Shopwalker is next door. I can't tell where it is going.": [
+18791984,
+81264
+],
+"Bailiff is back in one tick. Don't be here.": [
+18878048,
+60073
+],
+"Bailiff is next door. I can't tell where it is going.": [
+18942921,
+74137
+],
+"Shop Door has closed.": [
+19021858,
+30201
+],
+"Shop Door is one step away.": [
+19056859,
+39691
+],
+"Shop Door is two steps away.": [
+19101350,
+38673
+],
+"Shop Door is three steps away.": [
+19144823,
+40028
+],
+"Shop Door is four steps away.": [
+19189651,
+40836
+],
+"Shop Door is five steps away.": [
+19235287,
+41818
+],
+"Shop Door is six steps away.": [
+19281905,
+40302
+],
+"Shop Door closes in two ticks, and it is one step away. Run.": [
+19327007,
+94083
+],
+"Shop Door closes in three ticks, and it is one step away. Run.": [
+19425890,
+96052
+],
+"Shop Door closes in three ticks, and it is two steps away. Run.": [
+19526742,
+95816
+],
+"Shop Door closes in four ticks, and it is two steps away. Run.": [
+19627358,
+95818
+],
+"Shop Door closes in four ticks, and it is three steps away. Run.": [
+19727976,
+97919
+],
+"Shop Door closes in five ticks, and it is three steps away. Run.": [
+19830695,
+98218
+],
+"Shop Door closes in five ticks, and it is four steps away. Run.": [
+19933713,
+99720
+],
+"Shop Door closes in six ticks, and it is four steps away. Run.": [
+20038233,
+99125
+],
+"Shop Door closes in six ticks, and it is five steps away. Run.": [
+20142158,
+100806
+],
+"Shop Door closes in seven ticks, and it is five steps away. Run.": [
+20247764,
+101812
+],
+"Shop Door closes in seven ticks, and it is six steps away. Run.": [
+20354376,
+99007
+],
+"Shop Door closes in eight ticks, and it is six steps away. Run.": [
+20458183,
+94436
+],
+"Back Yard has closed.": [
+20557419,
+30954
+],
+"Back Yard is one step away.": [
+20593173,
+40422
+],
+"Back Yard is two steps away.": [
+20638395,
+39953
+],
+"Back Yard is three steps away.": [
+20683148,
+40920
+],
+"Back Yard is four steps away.": [
+20728868,
+41746
+],
+"Back Yard is five steps away.": [
+20775414,
+43658
+],
+"Back Yard is six steps away.": [
+20823872,
+41836
+],
+"Back Yard closes in two ticks, and it is one step away. Run.": [
+20870508,
+94358
+],
+"Back Yard closes in three ticks, and it is one step away. Run.": [
+20969666,
+96039
+],
+"Back Yard closes in three ticks, and it is two steps away. Run.": [
+21070505,
+95839
+],
+"Back Yard closes in four ticks, and it is two steps away. Run.": [
+21171144,
+96136
+],
+"Back Yard closes in four ticks, and it is three steps away. Run.": [
+21272080,
+97931
+],
+"Back Yard closes in five ticks, and it is three steps away. Run.": [
+21374811,
+98639
+],
+"Back Yard closes in five ticks, and it is four steps away. Run.": [
+21478250,
+99730
+],
+"Back Yard closes in six ticks, and it is four steps away. Run.": [
+21582780,
+98717
+],
+"Back Yard closes in six ticks, and it is five steps away. Run.": [
+21686297,
+101110
+],
+"Back Yard closes in seven ticks, and it is five steps away. Run.": [
+21792207,
+102332
+],
+"Back Yard closes in seven ticks, and it is six steps away. Run.": [
+21899339,
+100649
+],
+"Back Yard closes in eight ticks, and it is six steps away. Run.": [
+22004788,
+95263
+],
+"The Cellar is locked. Your Breaker can open it.": [
+22104851,
+63997
+],
+"The Old Safe is locked. Your Breaker can open it.": [
+22173648,
+71274
+],
+"Lockdown. Adjuster is loose.": [
+22249722,
+43699
+],
+"Data Room opens to a phrase. If you have read enough, just say it.": [
+22298221,
+91049
+],
+"You are in. Your last body is still at Goods Lift. So are its programs.": [
+22394070,
+108962
+],
+"You are in. Your last body is still at Open Plan. So are its programs.": [
+22507832,
+114589
+],
+"You are in. Your last body is still at Meeting Room. So are its programs.": [
+22627221,
+110315
+],
+"You are in. Your last body is still at Tea Kitchen. So are its programs.": [
+22742336,
+109721
+],
+"You are in. Your last body is still at Long Corridor. So are its programs.": [
+22856857,
+113264
+],
+"You are in. Your last body is still at Claims. So are its programs.": [
+22974921,
+99863
+],
+"You are in. Your last body is still at Legal. So are its programs.": [
+23079584,
+101272
+],
+"You are in. Your last body is still at Data Room. So are its programs.": [
+23185656,
+110260
+],
+"You are in. Your last body is still at Fire Stairs. So are its programs.": [
+23300716,
+114282
+],
+"Intern has seen you. You have three ticks to disappear.": [
+23419798,
+78296
+],
+"Intern heard that and heads for Goods Lift.": [
+23502894,
+63668
+],
+"Intern heard that and heads for Open Plan.": [
+23571362,
+61874
+],
+"Intern heard that and heads for Meeting Room.": [
+23638036,
+62074
+],
+"Intern heard that and heads for Tea Kitchen.": [
+23704910,
+62580
+],
+"Intern heard that and heads for Long Corridor.": [
+23772290,
+66209
+],
+"Intern heard that and heads for Claims.": [
+23843299,
+56951
+],
+"Intern heard that and heads for Legal.": [
+23905050,
+53393
+],
+"Intern heard that and heads for Data Room.": [
+23963243,
+60203
+],
+"Intern heard that and heads for Fire Stairs.": [
+24028246,
+66455
+],
+"Careful. Intern is here in one tick.": [
+24099501,
+52516
+],
+"Intern is coming. One tick.": [
+24156817,
+46707
+],
+"One tick, then Intern is here.": [
+24208324,
+40563
+],
+"Careful. Intern is here in two ticks.": [
+24253687,
+52467
+],
+"Intern is coming. Two ticks.": [
+24310954,
+43813
+],
+"Two ticks, then Intern is here.": [
+24359567,
+41935
+],
+"Auditor has seen you. You have three ticks to disappear.": [
+24406302,
+77994
+],
+"Auditor heard that and heads for Goods Lift.": [
+24489096,
+64654
+],
+"Auditor heard that and heads for Open Plan.": [
+24558550,
+63414
+],
+"Auditor heard that and heads for Meeting Room.": [
+24626764,
+61130
+],
+"Auditor heard that and heads for Tea Kitchen.": [
+24692694,
+63424
+],
+"Auditor heard that and heads for Long Corridor.": [
+24760918,
+66403
+],
+"Auditor heard that and heads for Claims.": [
+24832121,
+57234
+],
+"Auditor heard that and heads for Legal.": [
+24894155,
+53954
+],
+"Auditor heard that and heads for Data Room.": [
+24952909,
+61139
+],
+"Auditor heard that and heads for Fire Stairs.": [
+25018848,
+67518
+],
+"Careful. Auditor is here in one tick.": [
+25091166,
+52520
+],
+"Auditor is coming. One tick.": [
+25148486,
+44959
+],
+"One tick, then Auditor is here.": [
+25198245,
+40562
+],
+"Careful. Auditor is here in two ticks.": [
+25243607,
+50698
+],
+"Auditor is coming. Two ticks.": [
+25299105,
+42992
+],
+"Two ticks, then Auditor is here.": [
+25346897,
+40510
+],
+"Adjuster is right behind you. Keep moving.": [
+25392207,
+62705
+],
+"Adjuster is two steps behind you. Keep moving.": [
+25459712,
+71276
+],
+"Adjuster gets you in one tick. Move. Now.": [
+25535788,
+71067
+],
+"Adjuster gets you in two ticks. Move, or put it to sleep.": [
+25611655,
+85618
+],
+"Adjuster gets you in three ticks. Move, or put it to sleep.": [
+25702073,
+86387
+],
+"Adjuster is next door. That one doesn't report you. It kills you.": [
+25793260,
+96574
+],
+"Adjuster is next door. Stay away from it.": [
+25894634,
+61965
+],
+"Intern is back in one tick. Don't be here.": [
+25961399,
+60844
+],
+"Intern is next door. I can't tell where it is going.": [
+26027043,
+76508
+],
+"Auditor is back in one tick. Don't be here.": [
+26108351,
+61144
+],
+"Auditor is next door. I can't tell where it is going.": [
+26174295,
+73118
+],
+"Adjuster is back in one tick. Don't be here.": [
+26252213,
+64300
+],
+"Adjuster is next door. I can't tell where it is going.": [
+26321313,
+76859
+],
+"Goods Lift has closed.": [
+26402972,
+33200
+],
+"Goods Lift is one step away.": [
+26440972,
+44823
+],
+"Goods Lift is two steps away.": [
+26490595,
+43047
+],
+"Goods Lift is three steps away.": [
+26538442,
+43574
+],
+"Goods Lift is four steps away.": [
+26586816,
+46555
+],
+"Goods Lift is five steps away.": [
+26638171,
+45833
+],
+"Goods Lift is six steps away.": [
+26688804,
+45561
+],
+"Goods Lift is seven steps away.": [
+26739165,
+49576
+],
+"Goods Lift is eight steps away.": [
+26793541,
+43035
+],
+"Goods Lift closes in two ticks, and it is one step away. Run.": [
+26841376,
+95966
+],
+"Goods Lift closes in three ticks, and it is one step away. Run.": [
+26942142,
+98115
+],
+"Goods Lift closes in three ticks, and it is two steps away. Run.": [
+27045057,
+96996
+],
+"Goods Lift closes in four ticks, and it is two steps away. Run.": [
+27146853,
+98721
+],
+"Goods Lift closes in four ticks, and it is three steps away. Run.": [
+27250374,
+99336
+],
+"Goods Lift closes in five ticks, and it is three steps away. Run.": [
+27354510,
+101486
+],
+"Goods Lift closes in five ticks, and it is four steps away. Run.": [
+27460796,
+101716
+],
+"Goods Lift closes in six ticks, and it is four steps away. Run.": [
+27567312,
+100593
+],
+"Goods Lift closes in six ticks, and it is five steps away. Run.": [
+27672705,
+103488
+],
+"Goods Lift closes in seven ticks, and it is five steps away. Run.": [
+27780993,
+102725
+],
+"Goods Lift closes in seven ticks, and it is six steps away. Run.": [
+27888518,
+101758
+],
+"Goods Lift closes in eight ticks, and it is six steps away. Run.": [
+27995076,
+98125
+],
+"Goods Lift closes in eight ticks, and it is seven steps away. Run.": [
+28098001,
+100016
+],
+"Fire Stairs has closed.": [
+28202817,
+35278
+],
+"Fire Stairs is one step away.": [
+28242895,
+45191
+],
+"Fire Stairs is two steps away.": [
+28292886,
+45060
+],
+"Fire Stairs is three steps away.": [
+28342746,
+45204
+],
+"Fire Stairs is four steps away.": [
+28392750,
+46836
+],
+"Fire Stairs is five steps away.": [
+28444386,
+48634
+],
+"Fire Stairs is six steps away.": [
+28497820,
+45637
+],
+"Fire Stairs is seven steps away.": [
+28548257,
+49234
+],
+"Fire Stairs is eight steps away.": [
+28602291,
+44428
+],
+"Fire Stairs closes in two ticks, and it is one step away. Run.": [
+28651519,
+99528
+],
+"Fire Stairs closes in three ticks, and it is one step away. Run.": [
+28755847,
+101511
+],
+"Fire Stairs closes in three ticks, and it is two steps away. Run.": [
+28862158,
+100839
+],
+"Fire Stairs closes in four ticks, and it is two steps away. Run.": [
+28967797,
+101956
+],
+"Fire Stairs closes in four ticks, and it is three steps away. Run.": [
+29074553,
+103471
+],
+"Fire Stairs closes in five ticks, and it is three steps away. Run.": [
+29182824,
+104840
+],
+"Fire Stairs closes in five ticks, and it is four steps away. Run.": [
+29292464,
+105428
+],
+"Fire Stairs closes in six ticks, and it is four steps away. Run.": [
+29402692,
+104660
+],
+"Fire Stairs closes in six ticks, and it is five steps away. Run.": [
+29512152,
+106461
+],
+"Fire Stairs closes in seven ticks, and it is five steps away. Run.": [
+29623413,
+108127
+],
+"Fire Stairs closes in seven ticks, and it is six steps away. Run.": [
+29736340,
+104670
+],
+"Fire Stairs closes in eight ticks, and it is six steps away. Run.": [
+29845810,
+100473
+],
+"Fire Stairs closes in eight ticks, and it is seven steps away. Run.": [
+29951083,
+102868
+],
+"Fire Stairs closes in nine ticks, and it is seven steps away. Run.": [
+30058751,
+106581
+],
+"Fire Stairs closes in nine ticks, and it is eight steps away. Run.": [
+30170132,
+103122
+],
+"Fire Stairs closes in ten ticks, and it is eight steps away. Run.": [
+30278054,
+103236
+],
+"Claims is locked. Your Breaker can open it.": [
+30386090,
+62951
+],
+"Data Room is locked. Your Breaker can open it.": [
+30453841,
+68855
+],
+"Lockdown. Deadman is loose.": [
+30527496,
+39750
+],
+"Control Room opens to a phrase. If you have read enough, just say it.": [
+30572046,
+95502
+],
+"You are in. Your last body is still at Manhole. So are its programs.": [
+30672348,
+103739
+],
+"You are in. Your last body is still at Cable Tunnel. So are its programs.": [
+30780887,
+113909
+],
+"You are in. Your last body is still at Mess Room. So are its programs.": [
+30899596,
+106081
+],
+"You are in. Your last body is still at Switchyard. So are its programs.": [
+31010477,
+107819
+],
+"You are in. Your last body is still at Fault Desk. So are its programs.": [
+31123096,
+110687
+],
+"You are in. Your last body is still at Meter Hall. So are its programs.": [
+31238583,
+107872
+],
+"You are in. Your last body is still at Relay Room. So are its programs.": [
+31351255,
+110923
+],
+"You are in. Your last body is still at Control Room. So are its programs.": [
+31466978,
+110957
+],
+"You are in. Your last body is still at Outfall. So are its programs.": [
+31582735,
+102951
+],
+"Lineman has seen you. You have three ticks to disappear.": [
+31690486,
+77032
+],
+"Lineman heard that and heads for Manhole.": [
+31772318,
+55427
+],
+"Lineman heard that and heads for Cable Tunnel.": [
+31832545,
+64588
+],
+"Lineman heard that and heads for Mess Room.": [
+31901933,
+56543
+],
+"Lineman heard that and heads for Switchyard.": [
+31963276,
+59656
+],
+"Lineman heard that and heads for Fault Desk.": [
+32027732,
+61203
+],
+"Lineman heard that and heads for Meter Hall.": [
+32093735,
+60569
+],
+"Lineman heard that and heads for Relay Room.": [
+32159104,
+61373
+],
+"Lineman heard that and heads for Control Room.": [
+32225277,
+63265
+],
+"Lineman heard that and heads for Outfall.": [
+32293342,
+53569
+],
+"Careful. Lineman is here in one tick.": [
+32351711,
+51991
+],
+"Lineman is coming. One tick.": [
+32408502,
+46156
+],
+"One tick, then Lineman is here.": [
+32459458,
+40468
+],
+"Careful. Lineman is here in two ticks.": [
+32504726,
+51104
+],
+"Lineman is coming. Two ticks.": [
+32560630,
+43761
+],
+"Two ticks, then Lineman is here.": [
+32609191,
+40744
+],
+"Foreman has seen you. You have three ticks to disappear.": [
+32654735,
+75661
+],
+"Foreman heard that and heads for Manhole.": [
+32735196,
+55163
+],
+"Foreman heard that and heads for Cable Tunnel.": [
+32795159,
+64087
+],
+"Foreman heard that and heads for Mess Room.": [
+32864046,
+57101
+],
+"Foreman heard that and heads for Switchyard.": [
+32925947,
+59660
+],
+"Foreman heard that and heads for Fault Desk.": [
+32990407,
+60378
+],
+"Foreman heard that and heads for Meter Hall.": [
+33055585,
+59339
+],
+"Foreman heard that and heads for Relay Room.": [
+33119724,
+61820
+],
+"Foreman heard that and heads for Control Room.": [
+33186344,
+63465
+],
+"Foreman heard that and heads for Outfall.": [
+33254609,
+53737
+],
+"Careful. Foreman is here in one tick.": [
+33313146,
+50716
+],
+"Foreman is coming. One tick.": [
+33368662,
+44460
+],
+"One tick, then Foreman is here.": [
+33417922,
+39932
+],
+"Careful. Foreman is here in two ticks.": [
+33462654,
+49351
+],
+"Foreman is coming. Two ticks.": [
+33516805,
+41070
+],
+"Two ticks, then Foreman is here.": [
+33562675,
+40735
+],
+"Deadman is right behind you. Keep moving.": [
+33608210,
+59317
+],
+"Deadman is two steps behind you. Keep moving.": [
+33672327,
+66898
+],
+"Deadman gets you in one tick. Move. Now.": [
+33744025,
+66154
+],
+"Deadman gets you in two ticks. Move, or put it to sleep.": [
+33814979,
+85930
+],
+"Deadman gets you in three ticks. Move, or put it to sleep.": [
+33905709,
+86472
+],
+"Deadman is next door. That one doesn't report you. It kills you.": [
+33996981,
+91820
+],
+"Deadman is next door. Stay away from it.": [
+34093601,
+56572
+],
+"Lineman is back in one tick. Don't be here.": [
+34154973,
+60249
+],
+"Lineman is next door. I can't tell where it is going.": [
+34220022,
+73271
+],
+"Foreman is back in one tick. Don't be here.": [
+34298093,
+60106
+],
+"Foreman is next door. I can't tell where it is going.": [
+34362999,
+72773
+],
+"Deadman is back in one tick. Don't be here.": [
+34440572,
+58760
+],
+"Deadman is next door. I can't tell where it is going.": [
+34504132,
+73672
+],
+"Manhole has closed.": [
+34582604,
+30674
+],
+"Manhole is one step away.": [
+34618078,
+39902
+],
+"Manhole is two steps away.": [
+34662780,
+39146
+],
+"Manhole is three steps away.": [
+34706726,
+40080
+],
+"Manhole is four steps away.": [
+34751606,
+41258
+],
+"Manhole is five steps away.": [
+34797664,
+42397
+],
+"Manhole is six steps away.": [
+34844861,
+40924
+],
+"Manhole is seven steps away.": [
+34890585,
+42996
+],
+"Manhole is eight steps away.": [
+34938381,
+40029
+],
+"Manhole closes in two ticks, and it is one step away. Run.": [
+34983210,
+91867
+],
+"Manhole closes in three ticks, and it is one step away. Run.": [
+35079877,
+93613
+],
+"Manhole closes in three ticks, and it is two steps away. Run.": [
+35178290,
+93072
+],
+"Manhole closes in four ticks, and it is two steps away. Run.": [
+35276162,
+93069
+],
+"Manhole closes in four ticks, and it is three steps away. Run.": [
+35374031,
+95948
+],
+"Manhole closes in five ticks, and it is three steps away. Run.": [
+35474779,
+96643
+],
+"Manhole closes in five ticks, and it is four steps away. Run.": [
+35576222,
+97264
+],
+"Manhole closes in six ticks, and it is four steps away. Run.": [
+35678286,
+95736
+],
+"Manhole closes in six ticks, and it is five steps away. Run.": [
+35778822,
+98556
+],
+"Manhole closes in seven ticks, and it is five steps away. Run.": [
+35882178,
+99642
+],
+"Manhole closes in seven ticks, and it is six steps away. Run.": [
+35986620,
+96775
+],
+"Manhole closes in eight ticks, and it is six steps away. Run.": [
+36088195,
+91859
+],
+"Manhole closes in eight ticks, and it is seven steps away. Run.": [
+36184854,
+94873
+],
+"Outfall has closed.": [
+36284527,
+29967
+],
+"Outfall is one step away.": [
+36319294,
+39480
+],
+"Outfall is two steps away.": [
+36363574,
+38489
+],
+"Outfall is three steps away.": [
+36406863,
+39661
+],
+"Outfall is four steps away.": [
+36451324,
+40885
+],
+"Outfall is five steps away.": [
+36497009,
+42069
+],
+"Outfall is six steps away.": [
+36543878,
+40301
+],
+"Outfall is seven steps away.": [
+36588979,
+43281
+],
+"Outfall is eight steps away.": [
+36637060,
+38177
+],
+"Outfall closes in two ticks, and it is one step away. Run.": [
+36680037,
+92210
+],
+"Outfall closes in three ticks, and it is one step away. Run.": [
+36777047,
+93645
+],
+"Outfall closes in three ticks, and it is two steps away. Run.": [
+36875492,
+93239
+],
+"Outfall closes in four ticks, and it is two steps away. Run.": [
+36973531,
+93112
+],
+"Outfall closes in four ticks, and it is three steps away. Run.": [
+37071443,
+94903
+],
+"Outfall closes in five ticks, and it is three steps away. Run.": [
+37171146,
+96692
+],
+"Outfall closes in five ticks, and it is four steps away. Run.": [
+37272638,
+97000
+],
+"Outfall closes in six ticks, and it is four steps away. Run.": [
+37374438,
+96149
+],
+"Outfall closes in six ticks, and it is five steps away. Run.": [
+37475387,
+99099
+],
+"Outfall closes in seven ticks, and it is five steps away. Run.": [
+37579286,
+100259
+],
+"Outfall closes in seven ticks, and it is six steps away. Run.": [
+37684345,
+96138
+],
+"Outfall closes in eight ticks, and it is six steps away. Run.": [
+37785283,
+91943
+],
+"Outfall closes in eight ticks, and it is seven steps away. Run.": [
+37882026,
+96553
+],
+"Outfall closes in nine ticks, and it is seven steps away. Run.": [
+37983379,
+97376
+],
+"Outfall closes in nine ticks, and it is eight steps away. Run.": [
+38085555,
+93623
+],
+"Outfall closes in ten ticks, and it is eight steps away. Run.": [
+38183978,
+95500
+],
+"Meter Hall is locked. Your Breaker can open it.": [
+38284278,
+69354
+],
+"Relay Room is locked. Your Breaker can open it.": [
+38358432,
+70737
+],
+"Control Room is locked. Your Breaker can open it.": [
+38433969,
+72462
 ]
 }

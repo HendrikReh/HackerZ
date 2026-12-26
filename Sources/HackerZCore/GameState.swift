@@ -17,6 +17,10 @@ public struct GameState: Codable, Equatable, Sendable {
     /// Z.01, Z.02 and so on.
     public internal(set) var version = 1
     public internal(set) var hardware = Hardware()
+    /// Money, name and everything else that outlives you.
+    public internal(set) var career = Career()
+    /// Where the next run goes, or where you are. `nil` is the main contract.
+    public internal(set) var job: String?
     /// What is on the disk.
     public internal(set) var deck: [Program] = []
     /// The staff badge that Mirror programs use.
@@ -27,7 +31,7 @@ public struct GameState: Codable, Equatable, Sendable {
     public internal(set) var library: [String] = []
     public internal(set) var read: Set<String> = []
     public internal(set) var memories: [String]
-    /// What the ICE has seen, per part. Outlives you.
+    /// What the ICE has seen, per part. Outlives you, and gets around: every network in the city learns from the others.
     public internal(set) var seen: [Part: Int] = [:]
     /// Your last body, if nobody has reached it yet.
     public internal(set) var echo: Echo?
@@ -50,6 +54,10 @@ public struct Echo: Codable, Equatable, Sendable {
     public let version: Int
     public let memory: String?
     public let programs: [Program]
+    /// The job it died on. `nil` is the main contract.
+    public let job: String?
+    /// What it was carrying.
+    public let haul: Haul
 }
 
 /// The end of the run that brought the record home.
@@ -72,8 +80,11 @@ public struct Run: Codable, Equatable, Sendable {
     public internal(set) var closedExits: Set<NodeID> = []
     public internal(set) var visited: Set<NodeID>
     public internal(set) var hasRecord = false
+    public internal(set) var haul = Haul()
 
     public var isLockedDown: Bool { lockdownAt != nil }
+    /// Nobody will ever know who it was.
+    public var isClean: Bool { !haul.wasSeen && !isLockedDown }
 }
 
 public struct Ice: Codable, Hashable, Identifiable, Sendable {
@@ -107,6 +118,9 @@ public enum Action: Codable, Equatable, Sendable {
     case rebuild(Int, Payload, Mask, Delivery)
     case scrap(Int)
     case wear(String?)
+    /// Which job the next run is about. `nil` is the main contract.
+    case choose(String?)
+    case buy(Ware)
     case sleep
     case jackIn
     // Inside
@@ -147,6 +161,11 @@ public enum Event: Equatable, Sendable {
     case unlocked(NodeID)
     case phraseRejected
     case recordTaken
+    /// Something that sells was copied.
+    case looted([String])
+    /// You are out, and now it is yours.
+    case paid(Payday)
+    case bought(Ware)
     case learned(Part, Familiarity)
     case badgeFlagged(String)
     case iceMoved(String, from: NodeID, to: NodeID)

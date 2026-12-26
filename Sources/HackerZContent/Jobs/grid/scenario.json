@@ -1,0 +1,61 @@
+{
+  "id": "grid",
+  "title": "The Switching Plan",
+  "prize": "the switching plan",
+  "target": "Basin Power",
+  "terms": {"credits": 700, "reputation": 30, "needs": 30,
+            "aftermath": "BASIN POWER: switching plan \"mislaid\". Residents of the tall towers advised to buy candles."},
+  "start": "manhole",
+  "recordNode": "control",
+  "recordDocument": "switching-plan",
+  "nodes": [
+    {"id": "manhole", "name": "Manhole", "model": "gate", "position": [-9.2, -1, 1.4], "exitClosesAfter": 8,
+     "blurb": "The cover says HARBOUR LIGHTING. There is no harbour, and there is not much lighting."},
+    {"id": "tunnel", "name": "Cable Tunnel", "model": "hub", "position": [-5.6, 0, 0.4],
+     "blurb": "You can feel the city in your teeth down here."},
+    {"id": "mess", "name": "Mess Room", "model": "data", "position": [-4.6, 1.7, -4.4],
+     "blurb": "Two sets of mugs. Heaven help you if you use the wrong one."},
+    {"id": "yard", "name": "Switchyard", "model": "hub", "position": [-1.4, 0.3, 0],
+     "blurb": "Everything hums, and none of it agrees on a note."},
+    {"id": "fault", "name": "Fault Desk", "model": "data", "position": [-0.4, -1.4, 4.8],
+     "blurb": "Whatever is broken in the Basin tonight is written down here, with a sigh."},
+    {"id": "meters", "name": "Meter Hall", "model": "data", "position": [2.6, 1.9, -4.8], "lock": 1,
+     "blurb": "Nine thousand little wheels. One of them is turning for somebody who doesn't live there."},
+    {"id": "relay", "name": "Relay Room", "model": "cold", "position": [3.2, 0, 1], "lock": 1, "staff": false,
+     "blurb": "Something walks through here on the hour. The hours are getting shorter."},
+    {"id": "control", "name": "Control Room", "model": "vault", "position": [7.4, 0.8, -0.4], "lock": 2, "staff": false,
+     "blurb": "A wall of handles. Every one of them is somebody's evening."},
+    {"id": "outfall", "name": "Outfall", "model": "gate", "position": [6, -2, 5.4], "exitClosesAfter": 14,
+     "blurb": "Where the cooling water went, when there was somewhere for it to go."}
+  ],
+  "edges": [
+    {"a": "manhole", "b": "tunnel"},
+    {"a": "tunnel", "b": "mess"},
+    {"a": "tunnel", "b": "yard"},
+    {"a": "mess", "b": "yard"},
+    {"a": "yard", "b": "fault"},
+    {"a": "yard", "b": "meters"},
+    {"a": "yard", "b": "relay"},
+    {"a": "meters", "b": "relay"},
+    {"a": "relay", "b": "control"},
+    {"a": "fault", "b": "outfall"},
+    {"a": "control", "b": "outfall", "oneWay": true}
+  ],
+  "ice": [
+    {"id": "lineman", "name": "Lineman", "kind": "sentry", "loop": ["tunnel", "yard", "fault", "yard"]},
+    {"id": "foreman", "name": "Foreman", "kind": "sentry", "loop": ["mess", "tunnel"]},
+    {"id": "deadman", "name": "Deadman", "kind": "black", "loop": ["control", "relay", "meters", "meters", "meters", "relay"]}
+  ],
+  "vault": {
+    "node": "control",
+    "clues": ["shifts", "feeders"],
+    "words": [{"weekdays": [1, 3, 5, 7], "text": "HERON"}, {"weekdays": [2, 4, 6], "text": "BITTERN"}],
+    "numbers": [{"fromDay": 1, "text": "4"}]
+  },
+  "loot": [
+    {"id": "overtime", "node": "mess", "name": "overtime of people who do not exist", "worth": 110},
+    {"id": "substations", "node": "fault", "name": "the keys to eleven substations", "worth": 170},
+    {"id": "neighbours", "node": "meters", "name": "who pays for whose light", "worth": 280}
+  ],
+  "identities": [], "memories": [], "relics": [], "news": [], "endings": []
+}

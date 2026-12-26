@@ -19,11 +19,11 @@ The memories that `bd prime` prints hold the rest: hardware rules, story, and wh
 ## How it fits together
 
 - **`HackerZCore`** is the rules: `Game.apply(Action)` returns `[Event]`, and the same seed always gives the same game. UI, files and the clock stay outside. A new rule goes here, with a test.
-- **`HackerZContent`** is everything that knows a contract: its texts and network, the scripted players (`Route`), the tutorial (`Lesson`, `Course`), the voice of the deck (`Adviser` decides what is said, `Phrasebook` has the words) and that of the enemy (`House`, silent until you are noticed).
-- **`HackerZ`** is the app. `Stage` holds the real game and the practice job. `Session` sends the actions and plays the events back one at a time, so the screen lags behind the rules: views show `shownPhase` and `shownTrace`, not `state`.
+- **`HackerZContent`** is everything that knows a contract: the texts and networks of Record 026 and the small jobs, the scripted players (`Route`), the tutorial (`Lesson`, `Course`), the voice of the deck (`Adviser` decides what is said, `Phrasebook` has the words) and that of the enemy (`House`, silent until you are noticed).
+- **`HackerZ`** is the app. `Stage` holds the real game and the practice job. `Game.scenario` is the job you are on, `Session.main` always Record 026. `Session` sends the actions and plays the events back one at a time, so the screen lags behind the rules: views show `shownPhase`, `shownTrace` and `shownCredits`, not `state`.
 - **One `RealityView`** (`NetworkView`) serves every screen. A second one sometimes stays black.
 - **The app target is on the main actor by default.** Code that the audio or render thread calls has to be `nonisolated`.
-- **Saved games outlive versions.** A new field in `GameState` or `Run` needs a default for saves that lack it.
+- **Saved games outlive versions.** A new field in `GameState`, `Run`, `Echo` or `Career` needs a default for saves that lack it.
 - **Hints know what the player knows.** Seeing the ICE's next steps is a skill (`.foresight`) that can be lost, and every hint, widget and spoken line loses it too.
 
 ## Check
@@ -32,7 +32,7 @@ Run `source scripts/use-xcode.sh` in every shell before `swift` or `xcrun`. It f
 
 A change is done when:
 
-1. `scripts/check-local.sh` exits with 0. It builds, runs all tests and has scripted players prove that the contract is still winnable and still tense. `swift test --filter "Advice/"` runs a single suite meanwhile.
+1. `scripts/check-local.sh` exits with 0. It builds, runs all tests and has scripted players prove that every job is still winnable and Record 026 still tense. `swift test --filter "Advice/"` runs a single suite meanwhile.
 2. You have seen it in the running app, if it can be seen. Look at 1240×740, the smallest window, and at 2490×1801, Hendrik's own. Stay in the 3D view for at least 6 seconds: its faults come late.
 3. The README still tells the truth.
 

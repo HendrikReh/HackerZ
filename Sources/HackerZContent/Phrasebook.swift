@@ -9,6 +9,12 @@ public struct Phrasebook: Sendable {
 
     public init(_ scenario: Scenario) { self.scenario = scenario }
 
+    /// Everything for all of these jobs, each phrase once.
+    public static func script(for jobs: [Scenario]) -> [String] {
+        var known: Set<String> = []
+        return jobs.flatMap { Phrasebook($0).all }.filter { known.insert($0).inserted }
+    }
+
     // MARK: Without names or numbers
 
     static let badgeBurnt = "That badge is burnt. No more Mirrors tonight."
@@ -23,10 +29,11 @@ public struct Phrasebook: Sendable {
     static let startUnarmed = "You are in, without a Leech. Then we are only looking today."
     static let watching = "I watch them, you watch the doors."
     static let files = "There are files here. They are worth two ticks."
+    static let loot = "Something in here is worth money. A Leech would take it along."
     static let noWayOut = "I see no way out from here."
     static let wayOutHere = "The way out is right here."
 
-    private static let fixed = [badgeBurnt, wrongPhrase, echo, taken, traceHalf, traceHigh, traceFull, take, takeNothing, startUnarmed, watching, files, noWayOut, wayOutHere]
+    private static let fixed = [badgeBurnt, wrongPhrase, echo, taken, traceHalf, traceHigh, traceFull, take, takeNothing, startUnarmed, watching, files, loot, noWayOut, wayOutHere]
 
     /// What a speaker says to be compared with the others.
     public var sample: [String] { [Self.watching] + (scenario.ice.first { $0.kind == .sentry }.map { [comes($0.id, in: 2, 0)] } ?? []) }

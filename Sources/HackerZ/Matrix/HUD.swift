@@ -11,7 +11,7 @@ struct HUD: View {
     var body: some View {
         VStack(spacing: 10) {
             TraceBar(trace: session.shownTrace, isLockedDown: session.state.run?.isLockedDown == true && session.shownTrace >= 100,
-                     label: status, board: board, isLit: session.isLit(.trace))
+                     label: status, haul: session.course == nil ? session.game.haul : nil, board: board, isLit: session.isLit(.trace))
             GeometryReader { space in
                 FreeLayout {
                     if !board.isCleared {
@@ -59,12 +59,15 @@ private struct TraceBar: View {
     let trace: Int
     let isLockedDown: Bool
     let label: String
+    /// What you carry. `nil` where nobody pays for anything.
+    let haul: Int?
     let board: WidgetBoard
     let isLit: Bool
 
     var body: some View {
         HStack(spacing: 10) {
             bar.lit(isLit)
+            if let haul { bag(haul) }
             Menu("Widgets") {
                 WidgetToggles(board: board)
                 Divider()
@@ -73,6 +76,25 @@ private struct TraceBar: View {
             .menuStyle(.button).buttonStyle(NeonButton(color: Theme.dim)).fixedSize()
             .help("Show, hide or put back. H clears the view.")
         }
+        // The bag is as high as the bar, and the bar as high as it needs to be.
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Has its own frame and says what it is, because it is not yours yet.
+    private func bag(_ haul: Int) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "bag").font(.system(size: 11))
+            Text("HAUL").font(Theme.heading).kerning(2)
+            Text(haul.inCredits).font(Theme.heading).monospacedDigit()
+        }
+        .foregroundStyle(haul > 0 ? Theme.amber : Theme.dim)
+        .padding(.horizontal, 12).frame(maxHeight: .infinity)
+        .background(Theme.panel.opacity(0.85))
+        .overlay { Rectangle().strokeBorder(haul > 0 ? Theme.amber.opacity(0.7) : Theme.line, style: StrokeStyle(lineWidth: 1, dash: [4, 3])) }
+        .fixedSize(horizontal: true, vertical: false)
+        .help("Yours once you are out. If you die, it stays with your body.")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Haul: \(haul) credits, not yours yet")
     }
 
     private var bar: some View {
@@ -114,6 +136,10 @@ private struct HereWidget: View {
                     if session.game.holdsRecord(node.id) {
                         Text("\(session.prizeAtStart) is right here. It takes a Leech to copy it.").font(Theme.small).foregroundStyle(Theme.violet)
                             .fixedSize(horizontal: false, vertical: true)
+                    }
+                    ForEach(session.game.loot(at: node.id)) { loot in
+                        Label("\(loot.name.prefix(1).uppercased() + loot.name.dropFirst()). \(loot.worth.inCredits), and only a Leech can take it.", systemImage: "bag")
+                            .font(Theme.small).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
                     }
                     if canLeave || canRead {
                         HStack(spacing: 8) {
@@ -198,20 +224,33 @@ private struct DeckBar: View {
             if session.state.deck.isEmpty {
                 Text("No programs. You can still walk, read, listen and leave.").foregroundStyle(Theme.dim).padding(10)
             }
-            ForEach(Array(session.state.deck.enumerated()), id: \.element.id) { index, program in
-                ProgramCard(program: program, number: index + 1, level: session.state.familiarity(program),
-                            isArmed: session.armed == program.id, isRunning: isRunning(program),
-                            lacksMemory: program.footprint > session.state.hardware.memory - session.game.memoryUsed) { session.arm(program.id) }
-                    .lit(session.isLit(.program(program.payload)))
+            // A large disk holds more than fits side by side. Then they get smaller, and in the end they scroll.
+            ViewThatFits(in: .horizontal) {
+                cards(.full)
+                cards(.tight)
+                cards(.symbols)
+                ScrollView(.horizontal) { cards(.symbols) }
             }
             Spacer(minLength: 0)
             Text(session.objection ?? hint).font(Theme.small).foregroundStyle(session.objection == nil ? Theme.dim : Theme.amber)
                 .multilineTextAlignment(.trailing)
                 .accessibilityAddTraits(.updatesFrequently)
                 .padding(6).background(Theme.background.opacity(0.7))
+                .fixedSize()
         }
         .disabled(session.isPlayingOut)
-        .frame(minHeight: 58)
+        .frame(height: 58)
+    }
+
+    private func cards(_ look: ProgramCard.Look) -> some View {
+        HStack(spacing: look == .full ? 8 : 5) {
+            ForEach(Array(session.state.deck.enumerated()), id: \.element.id) { index, program in
+                ProgramCard(program: program, number: index + 1, level: session.state.familiarity(program),
+                            isArmed: session.armed == program.id, isRunning: isRunning(program),
+                            lacksMemory: program.footprint > session.state.hardware.memory - session.game.memoryUsed, look: look) { session.arm(program.id) }
+                    .lit(session.isLit(.program(program.payload)))
+            }
+        }
     }
 
     private func isRunning(_ program: Program) -> Bool { session.state.run?.running.contains { $0.id == program.id } == true }
@@ -223,25 +262,23 @@ private struct DeckBar: View {
 }
 
 private struct ProgramCard: View {
+    /// Names as long as there is room for them. Pointing at a card always tells its name.
+    enum Look { case full, tight, symbols }
+
     let program: Program
     let number: Int
     let level: Familiarity
     let isArmed: Bool
     let isRunning: Bool
     let lacksMemory: Bool
+    let look: Look
     let arm: () -> Void
 
     var body: some View {
         Button(action: arm) {
-            HStack(spacing: 9) {
-                Text("\(number)").font(Theme.small).foregroundStyle(isArmed ? Theme.background : Theme.dim)
-                Image(systemName: Part(program.payload).symbol).font(.system(size: 16))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(program.name).font(Theme.heading)
-                    Text(status.text).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(isArmed ? Theme.background : status.color)
-                }
-            }
-            .padding(.horizontal, 12).padding(.vertical, 9)
+            Group { if look == .symbols { symbols } else { words } }
+            .fixedSize()
+            .padding(.horizontal, look == .full ? 12 : look == .tight ? 7 : 0).padding(.vertical, 9)
             .foregroundStyle(isArmed ? Theme.background : program.isGift ? Theme.violet : Theme.text)
             .background(isArmed ? Theme.cyan : Theme.panel.opacity(0.9))
             .overlay { Rectangle().strokeBorder(isArmed ? Theme.cyan : Theme.line, lineWidth: 1) }
@@ -250,7 +287,38 @@ private struct ProgramCard: View {
         .buttonStyle(.plain)
         .accessibilityLabel("\(program.name), \(status.text)")
         .accessibilityAddTraits(isArmed ? .isSelected : [])
-        .help((program.parts.map { "\($0.name): \($0.explanation)" } + ["Takes up \(program.footprint) memory while it runs."]).joined(separator: "\n"))
+        .help(([program.name + ", " + status.text] + program.parts.map { "\($0.name): \($0.explanation)" } + ["Takes up \(program.footprint) memory while it runs."]).joined(separator: "\n"))
+    }
+
+    /// There are only nine keys.
+    private var key: some View {
+        Text(number <= 9 ? "\(number)" : " ").font(Theme.small).foregroundStyle(isArmed ? Theme.background : Theme.dim)
+    }
+
+    private var words: some View {
+        HStack(spacing: look == .full ? 9 : 5) {
+            key
+            Image(systemName: Part(program.payload).symbol).font(.system(size: look == .full ? 16 : 13))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(program.name).font(look == .full ? Theme.heading : .system(size: 10.5, weight: .semibold, design: .monospaced))
+                Text(status.text).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(isArmed ? Theme.background : status.color)
+            }
+        }
+    }
+
+    /// What it does above, how it hides and gets there below. The same symbols as at the workbench.
+    private var symbols: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 4) {
+                key
+                Image(systemName: Part(program.payload).symbol).font(.system(size: 14)).frame(height: 17).foregroundStyle(isArmed ? Theme.background : status.color)
+            }
+            HStack(spacing: 5) {
+                ForEach([Part(program.mask), Part(program.delivery)].filter(\.canBeLearned), id: \.self) { Image(systemName: $0.symbol) }
+            }
+            .font(.system(size: 9)).frame(height: 11)
+        }
+        .frame(width: 44)
     }
 
     private var status: (text: String, color: Color) {

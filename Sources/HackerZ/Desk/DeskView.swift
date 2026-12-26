@@ -20,28 +20,73 @@ struct DeskView: View {
                 }
                 .frame(width: 290)
                 VStack(spacing: 12) {
+                    if let payday = session.receipt { ReceiptCard(session: session, payday: payday) }
+                    if !isPractice { tabs }
+                    switch session.deskTab {
                     // In a tall window the tutor stays close to what you are reading.
-                    ReaderPanel(session: session).frame(maxHeight: isPractice ? 440 : .infinity)
+                    case .files: ReaderPanel(session: session).frame(maxHeight: isPractice ? 440 : .infinity)
+                    case .jobs: JobsPanel(session: session)
+                    case .shop: ShopPanel(session: session)
+                    }
                     CoachCard(session: session, scale: scale)
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
                 WorkbenchPanel(session: session)
                     .frame(width: 400)
             }
-            NewsTicker(news: session.scenario.news.filter { $0.day == newsDay }.map(\.text))
+            NewsTicker(news: aftermath + session.main.news.filter { $0.day == newsDay }.map(\.text))
         }
         .padding(14)
         .confirmationDialog("Jack in without a single program?", isPresented: $session.asksToGoUnarmed) {
             Button("Jack In Anyway") { session.perform(.jackIn) }
             Button("Stay at the Desk", role: .cancel) {}.keyboardShortcut(.defaultAction)
         } message: {
-            Text("You can walk, read and leave. You can't open locks, stop ICE or take the record. Build programs at the workbench on the right.")
+            Text("You can walk, read and leave. You can't open locks, stop ICE or take anything with you. Build programs at the workbench on the right.")
         }
     }
 
     /// The last day that has news, for games that go on longer than the war.
     private var newsDay: Int {
-        session.scenario.news.map(\.day).filter { $0 <= session.state.day }.max() ?? 1
+        session.main.news.map(\.day).filter { $0 <= session.state.day }.max() ?? 1
+    }
+
+    /// What the city says about last night.
+    private var aftermath: [String] {
+        session.jobs.filter { session.state.career.done[$0.id] == session.state.day - 1 }.compactMap(\.terms?.aftermath)
+    }
+
+    private var tabs: some View {
+        HStack(spacing: 6) {
+            tab(.files, "Read", "doc.text")
+            tab(.jobs, "Jobs", "briefcase")
+            tab(.shop, "Shop", "cart")
+        }
+    }
+
+    private func tab(_ tab: Session.DeskTab, _ name: String, _ symbol: String) -> some View {
+        let isChosen = session.deskTab == tab
+        return Button { session.deskTab = tab } label: {
+            Label(name, systemImage: symbol).font(Theme.heading).frame(maxWidth: .infinity).padding(.vertical, 8)
+                .foregroundStyle(isChosen ? Theme.cyan : Theme.text)
+                .background(isChosen ? Theme.cyan.opacity(0.16) : Theme.panel)
+                .overlay { Rectangle().strokeBorder(isChosen ? Theme.cyan : Theme.line, lineWidth: 1) }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+
+    private var purse: some View {
+        let career = session.state.career
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(session.shownCredits.inCredits).font(Theme.title).foregroundStyle(Theme.amber).monospacedDigit()
+            Text("\(career.rank.name), \(career.reputation) rep").foregroundStyle(Theme.violet)
+        }
+        .fixedSize()
+        .help("What you own, and what they call you. " + (career.rank.next.map { "\($0.name) takes \($0.reputation) reputation." } ?? "Nobody is better known.")
+              + " Reputation comes from jobs, from never being seen, and from places that are new to you.")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(session.state.career.credits) credits, \(career.reputation) reputation, \(career.rank.name)")
     }
 
     private var header: some View {
@@ -49,7 +94,8 @@ struct DeskView: View {
             Text("HACKER\(Text("Z").foregroundStyle(Theme.cyan))").font(.system(size: 24, weight: .black, design: .monospaced))
             Text(Session.label(session.state.version)).font(Theme.title).foregroundStyle(Theme.cyan)
                 .help("Your version. It goes up when you die.")
-            Text("Day \(session.state.day), \(weekday)").foregroundStyle(Theme.dim)
+            Text("Day \(session.state.day), \(weekday)").foregroundStyle(Theme.dim).lineLimit(1)
+            if !isPractice { purse }
             if let problem = session.saveProblem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.red) }
             Spacer()
             if !isPractice {
@@ -98,7 +144,7 @@ struct FilesPanel: View {
 
     /// Newest first.
     private func documents(_ belongs: (Scenario.Document) -> Bool) -> [Scenario.Document] {
-        session.state.library.reversed().compactMap(session.scenario.document).filter(belongs)
+        session.state.library.reversed().compactMap(session.game.document).filter(belongs)
     }
 
     @ViewBuilder private func section(_ title: String, _ documents: [Scenario.Document]) -> some View {
@@ -106,7 +152,7 @@ struct FilesPanel: View {
         if documents.isEmpty { Text("Nothing yet.").font(Theme.small).foregroundStyle(Theme.dim).padding(.vertical, 4) }
         ForEach(documents) { document in
             let isNew = !session.state.read.contains(document.id)
-            let isOpen = session.openDocument == document.id
+            let isOpen = session.openDocument == document.id && (session.shownPhase == .run || session.deskTab == .files)
             Button { session.openDocument = document.id } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Circle().fill(isNew ? Theme.green : .clear).frame(width: 6, height: 6)
@@ -145,7 +191,8 @@ private struct MemoriesPanel: View {
                     .accessibilityLabel("\(memory.title). \(isKept ? memory.effect : "Forgotten")")
                 }
                 if let echo = session.state.echo {
-                    Text("\(Session.label(echo.version)) is still lying at \(session.name(echo.node))\(echo.memory.map { ", holding \"\(session.memoryTitle($0))\"" } ?? ""). Get there before you die again.")
+                    let haul = session.game.worth(echo.haul.loot)
+                    Text("\(Session.label(echo.version)) is still lying at \(session.resting(echo))\(echo.memory.map { ", holding \"\(session.memoryTitle($0))\"" } ?? "")\(haul > 0 ? " and \(haul.inCredits)" : ""). Get there before you die again.")
                         .font(Theme.small).foregroundStyle(Theme.violet).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -163,6 +210,7 @@ struct ReaderPanel: View {
                     if let document {
                         Text(document.title).font(Theme.title)
                         Prose(text: document.body)
+                        if let job { Button("Take This Job") { session.choose(job) }.buttonStyle(NeonButton(color: Theme.green)) }
                     } else {
                         Text("Pick a file on the left.").foregroundStyle(Theme.dim)
                     }
@@ -176,7 +224,15 @@ struct ReaderPanel: View {
         .onChange(of: session.openDocument, initial: true) { _, open in open.map(session.markAsRead) }
     }
 
-    private var document: Scenario.Document? { session.openDocument.flatMap(session.scenario.document) }
+    private var document: Scenario.Document? { session.openDocument.flatMap(session.game.document) }
+
+    /// The job this mail is about, as long as there is something left to decide.
+    private var job: Scenario? {
+        guard session.shownPhase == .desk, let document, document.place == "inbox" else { return nil }
+        return session.jobs.first { job in
+            job.documents.contains { $0.id == document.id } && !session.game.isDone(job) && session.state.job != job.id && session.game.isOffered(job)
+        }
+    }
 }
 
 private struct NewsTicker: View {

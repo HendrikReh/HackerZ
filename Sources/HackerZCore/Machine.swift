@@ -1,4 +1,5 @@
 /// The computer you bring along. Better parts make you faster or let you do more at once, never quieter.
+/// `Ware` knows what they cost.
 public struct Hardware: Codable, Hashable, Sendable {
     /// How many programs you can carry, by size.
     public var disk = 12

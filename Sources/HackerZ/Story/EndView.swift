@@ -76,6 +76,9 @@ struct EndView: View {
                     row("Trace", escape.trace >= Balance.lockdownTrace ? "\(escape.trace)%, during the lockdown" : "\(escape.trace)%",
                         escape.trace >= Balance.lockdownTrace ? Theme.red : escape.trace >= 60 ? Theme.amber : Theme.green)
                 }
+                if let pay = ending?.pays { row("You were paid", pay.inCredits, Theme.amber) }
+                row("You own", "\(state.career.credits.inCredits), and \(session.jobs.count { session.game.isDone($0) }) of \(session.jobs.count) small jobs done")
+                row("They call you", "\(state.career.rank.name), \(state.career.reputation) reputation")
                 row("Remembered", "\(state.memories.count) of \(session.scenario.memories.count) memories")
             }
         }

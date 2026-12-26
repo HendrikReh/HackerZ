@@ -23,7 +23,7 @@ final class Stage {
             guard practice == nil else { return }
             main.standAside()
             let session = Session(practiceJob, options: main.options, beside: main)
-            session.scene.reducesMotion = main.scene.reducesMotion
+            session.reduceMotion(main.scene.reducesMotion)
             practice = session
             await session.scene.build()
         }
@@ -61,7 +61,7 @@ final class Stage {
     }
 
     func reduceMotion(_ isOn: Bool) {
-        main.scene.reducesMotion = isOn
-        practice?.scene.reducesMotion = isOn
+        main.reduceMotion(isOn)
+        practice?.reduceMotion(isOn)
     }
 }

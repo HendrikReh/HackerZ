@@ -77,10 +77,10 @@ struct StartView: View {
     }
 
     private var footer: some View {
-        let endings = session.scenario.endings
+        let endings = session.main.endings
         let seen = endings.count { session.endingsSeen.contains($0.id) }
         return VStack(alignment: .leading, spacing: 5) {
-            Text("Job 1: \(session.scenario.title). \(seen == 0 ? "\(endings.count) ways it can end." : "You have seen \(seen) of \(endings.count) endings.")")
+            Text("\(session.main.title). \(seen == 0 ? "\(endings.count) ways it can end." : "You have seen \(seen) of \(endings.count) endings.")")
             Text("Arrow keys and Return, or the mouse.")
         }
         .font(Theme.small).foregroundStyle(Theme.dim)
@@ -111,7 +111,7 @@ struct StartView: View {
         case .verdict: "home, with the record"
         case .epilogue: "the end"
         }
-        return "\(Session.label(state.version)), day \(state.day), \(place)"
+        return "\(Session.label(state.version)), day \(state.day), \(place), \(state.career.credits.inCredits)"
     }
 
     private func step(_ by: Int) -> KeyPress.Result {
@@ -166,15 +166,18 @@ struct HowToPlay: View {
     @Environment(\.dismiss) private var dismiss
 
     private static let ideas = [
-        ("The job", "Break into the clinic, take Record 026 from the vault, and leave through an exit."),
+        ("The job", "Break into the clinic, take Record 026 from the vault, and leave through an exit. Or start with something smaller."),
+        ("Money", "Smaller jobs and whatever else a Leech can copy pay for a better machine in the shop. It is yours once you are out. Reputation opens doors."),
         ("Time", "Nothing moves until you do. Think as long as you like."),
-        ("Trace", "Time and noise feed it. At 100 they lock the house and the worst of the ICE comes for you."),
-        ("Programs", "A Leech copies, a Breaker opens locks, a Lull puts ICE to sleep. Take a Leech, or you can't take the record."),
+        ("Programs", "A Leech copies, a Breaker opens locks, a Lull puts ICE to sleep. Without a Leech you come home with nothing."),
         ("Building", "At the desk, in the workbench: pick what it does, how it hides and how it gets there, then Build. Click a finished program to change it."),
         ("Size", "The parts add up. A quiet Drift Breaker is 3 + 1 = 4, on disk and in memory while it runs."),
         ("Voices", "Your deck tells you what comes close and where the way out is. The clinic speaks only once it has noticed you. The Sound menu has more voices."),
+    ]
+    private static let dangers = [
+        ("Trace", "Time and noise feed it. At 100 they lock the house and the worst of the ICE comes for you."),
         ("ICE learns", "What you use often gets louder, then stops working. Change your tricks."),
-        ("Dying", "The next copy of you wakes up a day later, with one memory less."),
+        ("Dying", "The next copy of you wakes up a day later, with one memory less and without your programs. Your machine and your money stay."),
     ]
     private static let keys = [
         ("Click, or ← → and ↩", "Go to a node"), ("1 to 9", "Start a program, then pick a target"), ("X", "Stop the last program"),
@@ -187,21 +190,17 @@ struct HowToPlay: View {
             Text("How to Play").font(.system(size: 28, weight: .black, design: .monospaced)).accessibilityAddTraits(.isHeader)
             HStack(alignment: .top, spacing: 14) {
                 Panel(title: "What matters") {
-                    VStack(alignment: .leading, spacing: 11) {
-                        ForEach(Self.ideas, id: \.0) { idea in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(idea.0).font(Theme.heading).foregroundStyle(Theme.cyan)
-                                Text(idea.1).font(.system(size: 13.5, design: .serif)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                    }
+                    texts(Self.ideas)
                 }
-                Panel(title: "Keys inside the network") {
-                    Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 11) {
-                        ForEach(Self.keys, id: \.0) { key in
-                            GridRow {
-                                Text(key.0).font(Theme.heading).foregroundStyle(Theme.amber)
-                                Text(key.1).fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 14) {
+                    Panel(title: "What gets you") { texts(Self.dangers) }
+                    Panel(title: "Keys inside the network") {
+                        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 6) {
+                            ForEach(Self.keys, id: \.0) { key in
+                                GridRow {
+                                    Text(key.0).font(Theme.heading).foregroundStyle(Theme.amber)
+                                    Text(key.1).font(Theme.small).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                                }
                             }
                         }
                     }
@@ -209,7 +208,7 @@ struct HowToPlay: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             HStack {
-                Text("The Tutorial on the start screen shows all of this, step by step.").font(Theme.small).foregroundStyle(Theme.dim)
+                Text("The Tutorial on the start screen shows most of this, step by step.").font(Theme.small).foregroundStyle(Theme.dim)
                 Spacer()
                 Button("Got It") { dismiss() }.buttonStyle(NeonButton(isLarge: true)).keyboardShortcut(.defaultAction)
             }
@@ -220,5 +219,16 @@ struct HowToPlay: View {
         .foregroundStyle(Theme.text).font(Theme.body)
         // Esc closes it too. A button can only have one key.
         .background { Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
+    }
+
+    private func texts(_ texts: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 11) {
+            ForEach(texts, id: \.0) { text in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(text.0).font(Theme.heading).foregroundStyle(Theme.cyan)
+                    Text(text.1).font(.system(size: 13.5, design: .serif)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
     }
 }

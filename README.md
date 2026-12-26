@@ -3,7 +3,7 @@
 **[Project page](https://hendrikreh.github.io/HackerZ/)** · **[Player’s guide](https://hendrikreh.github.io/HackerZ/guide.html)** · **[Help](https://hendrikreh.github.io/HackerZ/help.html)**
 
 A cyberpunk hacking game for the Mac. You are Z, the last of 26 copies of the same person.
-This is the first prototype: one break-in, **Record 026**, from contract to escape.
+This is a prototype: one big break-in, **Record 026**, from contract to escape, three smaller jobs, and a shop to spend what they bring in.
 
 ## Play
 
@@ -30,6 +30,11 @@ Your real game waits as it is, and every step can be taken back.
 | Move a widget | drag its heading |
 | Hide and show widgets | the Widgets menu, `H` clears the view |
 
+Smaller jobs pay credits and reputation. A Leech can also copy whatever else is worth money. What you carry is the haul in the top bar,
+and it is yours once you are out. If you die, it stays with your body until the next copy fetches it.
+Credits buy disk space, cores, memory and a few programs that take no disk space. None of it makes you quieter.
+Reputation opens new jobs and better shelves in the shop. The machine, the credits and the reputation outlive you, programs don't.
+
 Your deck talks to you during a run: what comes close, how the trace stands, where the way out is. Everything it says is on the screen too.
 The clinic has a voice of its own. As long as it is silent, nobody has noticed you.
 The Sound menu has five speakers for your deck, text without speech, and the off switch for everybody.
@@ -42,6 +47,10 @@ The game asks before it closes. Only the tutorial has to start over after that.
 
 - **Texts, network, ICE, endings:** `Sources/HackerZContent/Record026`. `scenario.json` holds the network, `Documents` the texts.
   The game checks them when it starts and names what is wrong.
+- **Small jobs:** one folder each in `Sources/HackerZContent/Jobs`, made like Record 026. The game finds them by itself.
+  `terms` in `scenario.json` says what a job pays and how much reputation it needs, `loot` what else is worth taking.
+  Names of jobs, texts and loot have to be unique in the whole game.
+- **Shop:** prices, sizes and who may buy what are in `Sources/HackerZCore/Shop.swift`, the ranks in `Career.swift` next to it.
 - **Tutorial:** the practice job is in `Sources/HackerZContent/Practice`, and what Marrow says in `Lesson.swift` next to it.
   A lesson knows what lights up and when it is done. The tests play through all of them.
 - **Voices:** `Adviser.swift` in `Sources/HackerZContent` decides when your deck speaks, `Phrasebook.swift` next to it has the words.
@@ -72,6 +81,8 @@ scripts/check-local.sh
 
 builds everything, runs the tests and lets a scripted player try Record 026 many times:
 quiet play must win, loud play must win narrowly, the same trick twice must fail, and nobody may get stuck.
+It also does every small job, fetches everything that sells, and plays a whole career, which must never buy out the shop.
+`hackerz-sim --loot premiums` tries a single piece, for when you move things around.
 
 `HackerZ --demo quiet` (or `loud`, `doomed`) plays by itself. `--save file.json` uses another save file.
 
@@ -80,7 +91,7 @@ quiet play must win, loud play must win narrowly, the same trick twice must fail
 | | |
 |---|---|
 | `HackerZCore` | the rules, without any interface |
-| `HackerZContent` | Record 026, the tutorial and the scripted players |
+| `HackerZContent` | Record 026, the small jobs, the tutorial and the scripted players |
 | `HackerZ` | the app: desk, matrix, story, sound |
 | `hackerz-sim` | the balance check |
 

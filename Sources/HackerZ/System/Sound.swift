@@ -92,6 +92,8 @@ final class Sound {
         case .lockdown: for i in 0..<4 { note(.square, 230, to: 460, 0.45, 0.13, after: Double(i) * 0.5) }
         case .exitClosed: note(.noise, 300, to: 60, 0.5, 0.25)
         case .flatlined: note(.sine, 1000, to: 1000, 2.6, 0.16); note(.noise, 400, to: 40, 0.8, 0.3)
+        case .looted: for (i, f) in [988.0, 1319].enumerated() { note(.sine, f, to: f, 0.18, 0.1, after: Double(i) * 0.09) }
+        case .bought: note(.click, 1200, to: 1200, 0.03, 0.12); for (i, f) in [523.0, 659, 988].enumerated() { note(.sine, f, to: f, 0.2, 0.1, after: 0.06 + Double(i) * 0.08) }
         case .recordTaken, .echoReached, .relicFound, .rebooted, .ended: song()
         case .jackedIn: note(.noise, 100, to: 2400, 0.7, 0.14); note(.sine, 80, to: 640, 0.7, 0.12)
         case .jackedOut: note(.noise, 2400, to: 100, 0.6, 0.12); note(.sine, 640, to: 80, 0.6, 0.12)
@@ -100,6 +102,9 @@ final class Sound {
     }
 
     func playTheme() { song() }
+
+    /// The balance goes up a little.
+    func playCoin() { note(.click, 2400, to: 2400, 0.02, 0.07) }
 
     /// The next page of the tutorial.
     func playStep() { for (i, f) in [587.0, 880].enumerated() { note(.sine, f, to: f, 0.12, 0.07, after: Double(i) * 0.08) } }

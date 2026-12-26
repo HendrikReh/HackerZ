@@ -61,7 +61,7 @@ public struct Program: Codable, Hashable, Identifiable, Sendable {
     public let payload: Payload
     public let mask: Mask
     public let delivery: Delivery
-    /// Found on another copy. Takes no disk space.
+    /// Built by somebody else: found on another copy, or bought. Takes no disk space.
     public let isGift: Bool
 
     public init(id: Int, _ payload: Payload, _ mask: Mask, _ delivery: Delivery, isGift: Bool = false) {
@@ -141,10 +141,14 @@ public enum Balance {
     }
 
     /// Units of work for one lock or one copy. A core does one per tick.
-    public static let breakerWork = 7, leechWork = 2, recordWork = 3, nimbleSaves = 1
+    public static let breakerWork = 7, leechWork = 2, recordWork = 3, lootWork = 3, nimbleSaves = 1
     public static let driftFactor = 1.5, relayWork = 1
     /// Ticks by which these shorten a Lull.
     public static let driftSleep = 2, relaySleep = 1
+
+    /// What a job is worth on top, as a share of its reputation, if nobody has seen you.
+    public static let cleanBonus = 0.5
+    public static let reputationPerPlace = 1
 
     /// What a Lull leaves of the noise at its node.
     public static let coverNoise = 0.5

@@ -2,7 +2,7 @@ import HackerZCore
 
 /// The voice of the network you break into: Meridian, polite like a receptionist.
 ///
-/// It says nothing until something gives you away, so silence means that nobody knows.
+/// It says nothing until something gives you away, so silence means that nobody knows. The places of the small jobs are not on speaking terms with you.
 /// From then on it also remarks on what you do. It never says more than the screen shows.
 public struct House: Sendable {
     /// What it has something to say about. When there is more than one, the first of these counts.
@@ -53,7 +53,7 @@ public struct House: Sendable {
     /// What it has said in this run.
     private var said: Set<String> = []
     private var timesSeen = 0
-    /// The copy it has greeted as an old acquaintance.
+    /// How many of your deaths it has brought up.
     private var greeted = 0
     private var calledTrace = 0
 
@@ -64,7 +64,7 @@ public struct House: Sendable {
         guard let run = game.state.run else { return }
         calledTrace = Self.mark(run.trace)
         knows = calledTrace > 0 || !game.state.flagged.isEmpty || run.ice.contains { $0.isReporting || ($0.kind == .sentry && $0.mode != .patrol) }
-        if knows { greeted = game.state.version }
+        if knows { greeted = Self.deaths(game) }
     }
 
     /// Call it after everything that happens in the real game. At most one line, or it would be a conversation.
@@ -78,8 +78,8 @@ public struct House: Sendable {
         moments.removeAll { !knew && !$0.givesYouAway && $0 != .death }
         // It only wonders about a noise as long as it does not know.
         if knew { moments.removeAll { $0 == .noise } }
-        if knows, !knew, game.state.version > 1, greeted != game.state.version {
-            greeted = game.state.version
+        if knows, !knew, Self.deaths(game) > greeted {
+            greeted = Self.deaths(game)
             timesSeen = max(timesSeen, 1)
             moments.append(.acquaintance)
         }
@@ -88,6 +88,9 @@ public struct House: Sendable {
         }
         return nil
     }
+
+    /// How often you have died in its house. What happens elsewhere is none of its business.
+    private static func deaths(_ game: Game) -> Int { game.state.career.deaths[game.scenario.id] ?? 0 }
 
     /// Starts with another line every night, and says none twice.
     private mutating func pick(_ moment: Moment, _ runs: Int) -> String? {

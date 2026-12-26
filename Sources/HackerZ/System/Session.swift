@@ -11,8 +11,16 @@ final class Session {
         let color: Color
     }
 
-    let scenario: Scenario
-    let scene: MatrixScene
+    /// What the middle of the desk shows.
+    enum DeskTab: CaseIterable { case files, jobs, shop }
+
+    /// The contract the story is about.
+    let main: Scenario
+    let jobs: [Scenario]
+    /// The job on the screen. Like everything here it lags behind the game while its events are played out.
+    private(set) var scenario: Scenario
+    /// One for every job. They take turns in the one 3D view.
+    @ObservationIgnored private let scenes: [String: MatrixScene]
     let widgets: WidgetBoard
     @ObservationIgnored let sound: Sound
     /// Nothing about the tutorial is saved.
@@ -38,6 +46,9 @@ final class Session {
     /// Lags behind the game while its events are played out.
     private(set) var shownPhase: GameState.Phase
     private(set) var shownTrace = 0
+    private(set) var shownCredits: Int
+    /// What last night was worth, until you have seen it.
+    private(set) var receipt: Payday?
     private(set) var isPlayingOut = false
     private(set) var isWaitingOn = false
     private(set) var lines: [Line] = []
@@ -49,7 +60,8 @@ final class Session {
     var showsHelp = false
     /// Jacking in without a single program is allowed, but hardly ever meant.
     var asksToGoUnarmed = false
-    var openDocument: String?
+    var openDocument: String? { didSet { if openDocument != nil { deskTab = .files } } }
+    var deskTab = DeskTab.files
     /// Reading inside the network. Costs no time.
     var showsFiles = false { didSet { if oldValue, !showsFiles { followCourse() } } }
     /// A program that is waiting for a target.
@@ -59,10 +71,12 @@ final class Session {
 
     /// The practice job, with a tutor. It borrows what there may only be one of from the real game and leaves the rest alone.
     init(_ scenario: Scenario, options: Options, beside main: Session) {
+        self.main = scenario
         self.scenario = scenario
+        jobs = []
         self.options = options
         sound = main.sound
-        scene = MatrixScene(scenario, mood: main.scene.mood)
+        scenes = [scenario.id: MatrixScene(scenario, mood: main.scene.mood)]
         file = nil
         widgets = WidgetBoard(nil)
         endingsSeen = []
@@ -72,6 +86,7 @@ final class Session {
         house = House()
         course = Course(start)
         shownPhase = start.state.phase
+        shownCredits = 0
         isAtStart = false
         hasGame = true
         openDocument = Self.practiceMail
@@ -81,20 +96,24 @@ final class Session {
 
     private static let practiceMail = "hello"
 
-    init(_ scenario: Scenario, options: Options) {
-        self.scenario = scenario
+    init(_ main: Scenario, jobs: [Scenario], options: Options) {
+        self.main = main
+        self.jobs = jobs
         self.options = options
         sound = Sound()
-        scene = MatrixScene(scenario, mood: Glow.Mood())
+        let mood = Glow.Mood()
+        scenes = Dictionary(uniqueKeysWithValues: ([main] + jobs).map { ($0.id, MatrixScene($0, mood: mood)) })
         let scratch = options.demo == nil ? nil : URL.temporaryDirectory.appending(path: "hackerz-demo.json")
         let file = SaveFile(options.save ?? scratch)
         self.file = file
         widgets = WidgetBoard(file.neighbor("widgets"))
         endingsSeen = file.loadEndings()
-        let fresh = Game(scenario, seed: options.seed ?? .random(in: 1 ... .max))
+        let fresh = Game(main, jobs: jobs, seed: options.seed ?? .random(in: 1 ... .max))
         let saved = options.demo == nil ? file.load() : nil
-        let start = saved.map { Game(scenario, state: $0) } ?? fresh
+        let start = saved.map { Game(main, jobs: jobs, state: $0) } ?? fresh
         game = start
+        scenario = start.scenario
+        shownCredits = start.state.career.credits
         adviser = Adviser(joining: start)
         house = House(joining: start)
         shownPhase = start.state.phase
@@ -107,10 +126,20 @@ final class Session {
     }
 
     var state: GameState { game.state }
+    /// The network in the picture. The start screen shows the one the story is about.
+    var scene: MatrixScene { scenes[isAtStart ? main.id : scenario.id]! }
+    /// Whether this is about the contract the story is about. Only that house talks to you.
+    private var isOnMain: Bool { course == nil && scenario.id == main.id }
     /// The network is the background of the start and end screens too.
     var showsNetwork: Bool { isAtStart || shownPhase == .run || shownPhase == .epilogue }
 
     func name(_ node: NodeID) -> String { scenario.node(node)?.name ?? node }
+    /// Where the last body lies, also if it is in another house.
+    func resting(_ echo: Echo) -> String {
+        let job = jobs.first { $0.id == echo.job } ?? main, place = job.node(echo.node)?.name ?? echo.node
+        return job.id == scenario.id ? place : "\(place), \(job.target)"
+    }
+    func reduceMotion(_ isOn: Bool) { for scene in scenes.values { scene.reducesMotion = isOn } }
     func iceName(_ id: String) -> String { scenario.ice.first { $0.id == id }?.name ?? id }
     func memoryTitle(_ id: String) -> String { scenario.memories.first { $0.id == id }?.title ?? id }
     /// What you came for, at the start of a sentence.
@@ -129,6 +158,15 @@ final class Session {
         let isUntouched = state.runs == 0 && state.day == 1 && state.deck.isEmpty
         if hasGame, !isUntouched, state.phase != .epilogue { asksForNewGame = true } else { startAgain() }
     }
+
+    /// Which job the next run is about. Loads its network, so that it is there when you jack in.
+    func choose(_ job: Scenario) {
+        perform(.choose(job.id == main.id ? nil : job.id))
+        let next = scenes[job.id]
+        Task { await next?.build() }
+    }
+
+    func dismissReceipt() { receipt = nil }
 
     /// Nothing is lost by this, the game is saved after every move.
     func standAside() {
@@ -251,13 +289,15 @@ final class Session {
         }
         objection = nil
         store()
+        receipt = nil
         guard !events.isEmpty else {
+            scenario = game.scenario
             followCourse()
             return []
         }
         if let unheard = sound.voice.moveOn() { adviser.takeBack(unheard) }
         let advice = course == nil ? adviser.react(to: events, in: game) : nil
-        let remark = course == nil ? house.react(to: events, in: game) : nil
+        let remark = isOnMain ? house.react(to: events, in: game) : nil
 
         isPlayingOut = true
         if case .use = action { armed = nil }
@@ -266,6 +306,8 @@ final class Session {
             lines = []
             shownTrace = 0
             showsFiles = false
+            // Usually long done.
+            await scene.build()
             scene.arrange(game, targets: Set(targets))
             shownPhase = .run
             sound.isInside = true
@@ -283,6 +325,10 @@ final class Session {
         let wasInside = before.state.phase == .run
         settle()
         isPlayingOut = false
+        if let payday = events.compactMap({ if case .paid(let payday) = $0 { payday } else { nil } }).first, shownPhase == .desk {
+            receipt = payday
+        }
+        countUp(from: before.state.career.credits)
         sound.voice.say(advice, after: remark)
         guard options.demo == nil else { return events }
         // Put what was just found in front of the player.
@@ -297,6 +343,8 @@ final class Session {
     /// Brings everything that lags behind up to date.
     private func settle() {
         shownPhase = game.state.phase
+        scenario = game.scenario
+        shownCredits = state.career.credits
         if let run = game.state.run { shownTrace = run.trace }
         let isInside = shownPhase == .run && !isAtStart
         sound.isInside = isInside
@@ -305,6 +353,23 @@ final class Session {
         if !isInside, course == nil { sound.voice.hush() }
         if shownPhase == .epilogue, let ending = state.ending, endingsSeen.insert(ending).inserted { file?.storeEndings(endingsSeen) }
         if shownPhase == .desk, openDocument == nil { openDocument = state.library.last { !state.read.contains($0) } ?? state.library.first }
+    }
+
+    /// What you brought home adds up before your eyes.
+    private func countUp(from before: Int) {
+        let after = state.career.credits
+        guard after > before, shownPhase == .desk, !scene.reducesMotion, options.demo == nil else { return }
+        shownCredits = before
+        Task {
+            try? await Task.sleep(for: .seconds(0.7))
+            for step in 1...24 {
+                // Whatever happens in the meantime has the last word.
+                guard state.career.credits == after, shownCredits < after else { shownCredits = state.career.credits; return }
+                shownCredits = before + (after - before) * step / 24
+                sound.playCoin()
+                try? await Task.sleep(for: .milliseconds(45))
+            }
+        }
     }
 
     private func refreshScene() {
@@ -332,7 +397,8 @@ final class Session {
         guard !isPlayingOut else { return }
         isAtStart = false
         hasGame = true
-        game = Game(scenario, seed: options.seed ?? .random(in: 1 ... .max))
+        game = Game(main, jobs: jobs, seed: options.seed ?? .random(in: 1 ... .max))
+        receipt = nil
         lines = []
         armed = nil
         objection = nil
@@ -424,7 +490,8 @@ final class Session {
         case .jackedIn: say("\(Self.label(state.version)) is in. The city goes quiet.", Theme.cyan)
         case .jackedOut(let node, let record): say(record ? "Out through the \(name(node)), with \(scenario.prizeName)." : "Out through the \(name(node)).", Theme.green)
         case .moved(_, let node): say("→ \(name(node))", Theme.dim)
-        case .found(let ids): for id in ids { say("Found: \(scenario.document(id)?.title ?? id)", Theme.green) }
+        case .found(let ids): for id in ids { say("Found: \(game.document(id)?.title ?? id)", Theme.green) }
+        case .looted(let ids): for loot in scenario.loot where ids.contains(loot.id) { say("Copied: \(loot.name). Worth \(loot.worth.inCredits).", Theme.amber) }
         case .noise(let noise, let node): say("Noise +\(noise) at \(name(node))", noise >= Balance.audibleNoise ? Theme.amber : Theme.dim)
         case .started(let program, let node): say("\(program.name) → \(name(node))", Theme.cyan)
         case .stopped(let program, let node): say("\(program.name) at \(name(node)) stopped before it was done.", Theme.amber)

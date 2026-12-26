@@ -11,8 +11,8 @@ let package = Package(
     targets: [
         // Rules only. No UI, no files, no clock.
         .target(name: "HackerZCore"),
-        // Record 026: texts, network and the scripted players that prove it can be won.
-        .target(name: "HackerZContent", dependencies: ["HackerZCore"], resources: [.copy("Record026"), .copy("Practice")]),
+        // Record 026 and the small jobs: texts, networks and the scripted players that prove they can be won.
+        .target(name: "HackerZContent", dependencies: ["HackerZCore"], resources: [.copy("Record026"), .copy("Jobs"), .copy("Practice")]),
         .executableTarget(
             name: "HackerZ",
             dependencies: ["HackerZCore", "HackerZContent"],

@@ -220,3 +220,74 @@ extension Player {
         return game.state.phase == .flatline
     }
 }
+
+/// The small jobs. One way of playing fits them all.
+extension Player {
+    /// Takes the job, reads the clues on the way, talks to the door and leaves with what it came for.
+    /// Only knows what it has read.
+    public mutating func work(on job: Scenario, limit: Int = 60_000) -> Bool {
+        guard goBackIn(job, with: [(.breaker, .drift, .delayed), (.leech, .drift, .direct), (.lull, .drift, .direct), (.lull, .bare, .direct)]) else { return false }
+        let vault = job.vault.node, doors = doors(to: job.recordNode)
+        let sensible = only(breaking: doors.subtracting([vault]), copying: job.recordNode)
+        for clue in job.vault.clues ?? [] {
+            guard let place = job.document(clue)?.place,
+                  reach(at: place, using: sensible, limit: limit, { $0.state.library.contains(clue) }) else { return false }
+        }
+        let phrase = job.vault.phrase(on: game.state.day)
+        return reach(at: vault, using: sensible, saying: phrase, work: Self.left(at: doors.subtracting([vault])), limit: limit) { $0.state.run?.hasRecord == true }
+            && reach(using: sensible, limit: limit) { $0.state.phase == .desk }
+    }
+
+    /// A night for one piece of loot and nothing else. Quiet if possible, or fast where something sleeps only for a moment.
+    public mutating func fetch(_ loot: Scenario.Loot, from job: Scenario, limit: Int = 200_000) -> Bool {
+        var isUnsure = false
+        for mask in [Mask.drift, .bare] {
+            var attempt = self
+            if attempt.fetch(loot, from: job, mask, limit) { self = attempt; return true }
+            isUnsure = isUnsure || attempt.gaveUp
+        }
+        gaveUp = isUnsure
+        return false
+    }
+
+    private mutating func fetch(_ loot: Scenario.Loot, from job: Scenario, _ mask: Mask, _ limit: Int) -> Bool {
+        guard goBackIn(job, with: [(.breaker, .drift, .delayed), (.leech, mask, .direct), (.lull, .drift, .direct), (.lull, .bare, .direct)]) else { return false }
+        let doors = doors(to: loot.node), sensible = only(breaking: doors, copying: loot.node)
+        return reach(at: loot.node, using: sensible, work: Self.left(at: doors), limit: limit) { $0.state.run?.haul.loot.contains(loot.id) == true }
+            && reach(using: sensible, limit: limit) { $0.state.phase == .desk }
+    }
+
+    private mutating func goBackIn(_ job: Scenario, with programs: [(Payload, Mask, Delivery)]) -> Bool {
+        // The main contract is chosen whenever nothing else is.
+        perform(.choose(job.terms == nil ? nil : job.id))
+        // Whoever comes with the same tricks every night finds them blocked.
+        while (game.state.seen.values.max() ?? 0) >= Balance.notedAt - 1 { perform(.sleep) }
+        for program in game.state.deck where !program.isGift { perform(.scrap(program.id)) }
+        for (payload, mask, delivery) in programs { perform(.build(payload, mask, delivery)) }
+        perform(.jackIn)
+        return game.state.phase == .run && game.scenario.id == job.id
+    }
+
+    /// Locked places on the way, including the last one.
+    private func doors(to node: NodeID) -> Set<NodeID> {
+        let way = game.scenario.path(from: game.scenario.start, to: node) ?? []
+        return Set(way.filter { (game.state.run?.locks[$0] ?? 0) > 0 })
+    }
+
+    private func only(breaking doors: Set<NodeID>, copying node: NodeID) -> (Action) -> Bool {
+        let programs = Dictionary(uniqueKeysWithValues: game.state.deck.map { ($0.id, $0.payload) })
+        return { action in
+            guard case .use(let id, let target) = action else { return true }
+            return switch programs[id] {
+            case .breaker: doors.contains(target)
+            case .leech: target == node
+            default: true
+            }
+        }
+    }
+
+    /// What is still to be computed at a door counts, or the search would put it off forever.
+    private static func left(at doors: Set<NodeID>) -> (Game) -> Int {
+        { game in doors.reduce(0) { $0 + (game.state.run?.locks[$1] ?? 0) } * 8 }
+    }
+}

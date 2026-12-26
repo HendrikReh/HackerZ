@@ -152,6 +152,7 @@ private struct NodeLabel: View {
                     Text(node.name).font(Theme.heading)
                     if lock > 1 { Text("×\(lock)").font(Theme.small) }
                     if !session.game.documents(at: node.id).isEmpty { Image(systemName: "doc.text").font(.system(size: 10)) }
+                    if hasLoot { Image(systemName: "bag.fill").font(.system(size: 10)).foregroundStyle(Theme.amber) }
                 }
                 if let note { Text(note).font(Theme.small).foregroundStyle(Theme.text) }
                 ForEach(session.state.run?.running.filter { $0.node == node.id } ?? []) { item in
@@ -176,7 +177,7 @@ private struct NodeLabel: View {
 
     /// Close enough to keep labels apart. Leaves out the note, or pointing at a node would push the others around.
     var roughSize: CGSize {
-        let signs = [symbol != nil, lock > 1, !session.game.documents(at: node.id).isEmpty].count { $0 }
+        let signs = [symbol != nil, lock > 1, hasLoot, !session.game.documents(at: node.id).isEmpty].count { $0 }
         let running = session.state.run?.running.filter { $0.node == node.id } ?? []
         let width = max(CGFloat(node.name.count) * 7.3 + CGFloat(signs) * 17, running.map { CGFloat(progress(of: $0).count) * 6.5 }.max() ?? 0)
         return CGSize(width: width + 16, height: 23 + CGFloat(running.count) * 15)
@@ -188,6 +189,8 @@ private struct NodeLabel: View {
         return "\(name), \(ticks) \(ticks == 1 ? "tick" : "ticks")"
     }
 
+    /// Only once you have seen it.
+    private var hasLoot: Bool { session.game.knownLoot.contains { $0.node == node.id } }
     private var lock: Int { session.state.run?.locks[node.id] ?? 0 }
 
     private var symbol: String? {
@@ -225,6 +228,7 @@ private struct NodeLabel: View {
         if lock > 0 { words.append("locked, \(lock)") }
         if node.exitClosesAfter != nil { words.append(session.game.exitIsOpen(node.id) ? "exit" : "closed exit") }
         if !session.game.documents(at: node.id).isEmpty { words.append("has files") }
+        if hasLoot { words.append("has something that sells") }
         if session.targets.contains(node.id) { words.append(session.armed == nil ? "can go there" : "in reach") }
         return words.joined(separator: ", ")
     }

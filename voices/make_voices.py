@@ -3,7 +3,7 @@
     python voices/make_voices.py <folder> [name ...]
 
 Needed again only when texts change. For heart, emma, michael and george, who speak for the deck, these are the
-texts in Phrasebook.swift and the names of nodes and ICE in Record 026. For marrow, who speaks in the tutorial,
+texts in Phrasebook.swift and the names of nodes and ICE in every contract. For marrow, who speaks in the tutorial,
 they are in Lesson.swift and Course.swift. For house, the enemy's network, in House.swift. It is michael after a visit
 to device.py. Without a name it does them all. The hologram is made from emma.
 The tests complain when a phrase is missing. The game then shows it without saying it.

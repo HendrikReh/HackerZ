@@ -12,23 +12,27 @@ struct WorkbenchPanel: View {
 
     var body: some View {
         Panel(title: "Workbench") {
-            VStack(alignment: .leading, spacing: 14) {
-                // In a small window the parts shrink, so that the deck always stays in sight.
-                ViewThatFits(in: .vertical) {
-                    parts(isTight: false)
-                    parts(isTight: true)
-                    ScrollView { parts(isTight: true) }
-                }
-                build
-                Divider().overlay(Theme.line)
-                deck
-                if hasMirror { badge }
+            // In a small window the parts shrink, so that the deck always stays in sight. A long deck scrolls.
+            ViewThatFits(in: .vertical) {
+                bench(isTight: false)
+                bench(isTight: true)
+                bench(isTight: true, scrolls: true)
             }
             .frame(maxHeight: .infinity, alignment: .top)
         }
         .frame(maxHeight: .infinity)
         // A new game counts its programs from 1 again.
         .onChange(of: session.state.deck.map(\.id)) { if edited == nil { editing = nil } }
+    }
+
+    private func bench(isTight: Bool, scrolls: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            parts(isTight: isTight)
+            build
+            Divider().overlay(Theme.line)
+            deck(scrolls: scrolls)
+            if hasMirror { badge }
+        }
     }
 
     // MARK: Parts
@@ -104,7 +108,7 @@ struct WorkbenchPanel: View {
 
     // MARK: Deck
 
-    private var deck: some View {
+    private func deck(scrolls: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(session.state.deck.isEmpty ? "Your disk" : "Your disk (click to change)").font(Theme.small).foregroundStyle(Theme.dim)
@@ -122,33 +126,37 @@ struct WorkbenchPanel: View {
             if session.state.deck.isEmpty {
                 Text("Empty. Whatever you had died with you, or was never built.").font(Theme.small).foregroundStyle(Theme.dim)
             }
-            VStack(spacing: 1) {
-                ForEach(session.state.deck) { program in
-                    HStack(spacing: 8) {
-                        Button { edit(program) } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: Part(program.payload).symbol).frame(width: 18).foregroundStyle(Theme.cyan)
-                                Text(program.name)
-                                Spacer()
-                                Text(program.isGift ? "takes no space" : "\(program.size)").font(Theme.small).foregroundStyle(program.isGift ? Theme.violet : Theme.dim)
-                            }
-                            .padding(.vertical, 3).padding(.horizontal, 4)
-                            .background(editing == program.id ? Theme.cyan.opacity(0.16) : .clear)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(program.name), \(program.isGift ? "takes no space" : "size \(program.size)")")
-                        .accessibilityHint("Shows its parts")
-                        .accessibilityAddTraits(editing == program.id ? .isSelected : [])
-                        Button { session.perform(.scrap(program.id)) } label: { Image(systemName: "xmark").frame(width: 20, height: 20).contentShape(Rectangle()) }
-                            .buttonStyle(.plain).foregroundStyle(Theme.dim)
-                            .accessibilityLabel("Remove \(program.name)")
-                    }
-                }
-            }
+            if scrolls { ScrollView { programs } } else { programs }
             if !session.state.deck.contains(where: { $0.payload == .leech }) {
-                Label("No Leech. You can look around, but you can't take the record.", systemImage: "info.circle")
+                Label("No Leech. You can look around, but you can't take anything with you.", systemImage: "info.circle")
                     .font(Theme.small).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var programs: some View {
+        VStack(spacing: 1) {
+            ForEach(session.state.deck) { program in
+                HStack(spacing: 8) {
+                    Button { edit(program) } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: Part(program.payload).symbol).frame(width: 18).foregroundStyle(Theme.cyan)
+                            Text(program.name)
+                            Spacer()
+                            Text(program.isGift ? "takes no space" : "\(program.size)").font(Theme.small).foregroundStyle(program.isGift ? Theme.violet : Theme.dim)
+                        }
+                        .padding(.vertical, 3).padding(.horizontal, 4)
+                        .background(editing == program.id ? Theme.cyan.opacity(0.16) : .clear)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(program.name), \(program.isGift ? "takes no space" : "size \(program.size)")")
+                    .accessibilityHint("Shows its parts")
+                    .accessibilityAddTraits(editing == program.id ? .isSelected : [])
+                    Button { session.perform(.scrap(program.id)) } label: { Image(systemName: "xmark").frame(width: 20, height: 20).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).foregroundStyle(Theme.dim)
+                        .accessibilityLabel("Remove \(program.name)")
+                }
             }
         }
     }

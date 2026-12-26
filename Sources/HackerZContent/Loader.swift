@@ -21,6 +21,14 @@ public enum Contract {
         try load(folder ?? resource("Record026"), "Record026")
     }
 
+    /// The small jobs, the easiest first. You bring your own memories to them.
+    public static func jobs(memories: [Scenario.Memory]) throws -> [Scenario] {
+        guard let folder = resource("Jobs") else { throw ContentError.missing("Jobs") }
+        return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            .map { try load($0, $0.lastPathComponent) { $0.memories = memories } }
+            .sorted { ($0.terms?.needs ?? 0) < ($1.terms?.needs ?? 0) }
+    }
+
     /// The job the tutorial takes place in. You bring the memories you have in the real one.
     public static func practice(memories: [Scenario.Memory]) throws -> Scenario {
         try load(resource("Practice"), "Practice") { $0.memories = memories }

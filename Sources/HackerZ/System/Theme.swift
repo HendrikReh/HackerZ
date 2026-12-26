@@ -22,6 +22,55 @@ enum Theme {
     static let prose = Font.system(size: 14.5, design: .serif)
 }
 
+extension Int {
+    /// Money, everywhere in the game.
+    var inCredits: String { formatted(.number.locale(Locale(identifier: "en_US"))) + " cr" }
+}
+
+extension Rank {
+    /// What they call you.
+    var name: String {
+        switch self {
+        case .nobody: "Nobody"
+        case .rumour: "Rumour"
+        case .name: "Name"
+        case .legend: "Legend"
+        }
+    }
+}
+
+extension Ware {
+    var name: String {
+        switch self {
+        case .disk: "Disk"
+        case .cores: "Processor"
+        case .memory: "Memory"
+        case .nightcap, .longArm, .sleepwalker: program?.name ?? ""
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .disk: "internaldrive"
+        case .cores: "cpu"
+        case .memory: "memorychip"
+        case .nightcap, .longArm, .sleepwalker: program.map { Part($0.payload).symbol } ?? "questionmark"
+        }
+    }
+
+    /// What it is good for.
+    var pitch: String {
+        switch self {
+        case .disk: "Room for more programs."
+        case .cores: "Everything that computes is done sooner. Breakers most of all."
+        case .memory: "More programs run at the same time."
+        case .nightcap: "Waits for ICE and puts it to sleep, wherever you are by then."
+        case .longArm: "Copies from the next node, without going there."
+        case .sleepwalker: "Goes on breaking while you are somewhere else."
+        }
+    }
+}
+
 extension Familiarity {
     var color: Color {
         switch self {
@@ -62,7 +111,7 @@ extension Part {
     var explanation: String {
         switch self {
         case .breaker: "Opens locks, one after the other. Hard work for the CPU."
-        case .leech: "Copies data. The only way to take the record. Can wait behind a Breaker."
+        case .leech: "Copies data. The only way to take anything with you. Can wait behind a Breaker."
         case .lull: "Keeps a node quiet for a while: ICE there sleeps, and nobody hears your programs."
         case .bare: "No mask. Loud, and they learn the payload twice as quickly."
         case .mirror: "Poses as staff. Needs a badge that holds. Useless where staff never go."

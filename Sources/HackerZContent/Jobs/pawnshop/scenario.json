@@ -1,0 +1,51 @@
+{
+  "id": "pawnshop",
+  "title": "The Pawn Ticket",
+  "prize": "the pawn ticket",
+  "target": "Ottoline's",
+  "terms": {"credits": 250, "reputation": 10, "needs": 0,
+            "aftermath": "Break-in at OTTOLINE'S on Ferry Row. One page missing from the book. The bird \"saw everything\"."},
+  "start": "door",
+  "recordNode": "safe",
+  "recordDocument": "pawn-ticket",
+  "nodes": [
+    {"id": "door", "name": "Shop Door", "model": "gate", "position": [-7.4, 0, 0.6], "exitClosesAfter": 9,
+     "blurb": "A bell rings when it opens. You are not the kind of visitor who rings bells."},
+    {"id": "counter", "name": "The Counter", "model": "hub", "position": [-3.8, 0.4, 0],
+     "blurb": "Glass, scratched by forty years of rings being put down on it."},
+    {"id": "window", "name": "Shop Window", "model": "data", "position": [-2.8, 1.8, -4.6],
+     "blurb": "Everything in here used to be somebody's favourite thing."},
+    {"id": "back", "name": "Back Room", "model": "hub", "position": [0.2, 0, 0.4],
+     "blurb": "Shelves up to the ceiling, and a kettle that is still warm."},
+    {"id": "cellar", "name": "The Cellar", "model": "cold", "position": [1.6, -1.6, 4.8], "lock": 1,
+     "blurb": "What nobody came back for. Something down here is waiting for closing time."},
+    {"id": "safe", "name": "The Old Safe", "model": "vault", "position": [4.6, 0.4, -0.8], "lock": 2, "staff": false,
+     "blurb": "It asks for a word and a number. It has heard them so often that it sounds bored."},
+    {"id": "yard", "name": "Back Yard", "model": "gate", "position": [7.8, -0.4, 2.8], "exitClosesAfter": 14,
+     "blurb": "Bins, a wall, and a cat who has seen worse."}
+  ],
+  "edges": [
+    {"a": "door", "b": "counter"},
+    {"a": "counter", "b": "window"},
+    {"a": "counter", "b": "back"},
+    {"a": "back", "b": "cellar"},
+    {"a": "back", "b": "safe"},
+    {"a": "cellar", "b": "yard"},
+    {"a": "safe", "b": "yard", "oneWay": true}
+  ],
+  "ice": [
+    {"id": "shopwalker", "name": "Shopwalker", "kind": "sentry", "loop": ["window", "counter", "back", "counter"]},
+    {"id": "bailiff", "name": "Bailiff", "kind": "black", "loop": ["cellar"]}
+  ],
+  "vault": {
+    "node": "safe",
+    "clues": ["bird", "stock", "safe-note"],
+    "words": [{"weekdays": [1, 2, 3, 4, 5, 6, 7], "text": "BARNACLE"}],
+    "numbers": [{"fromDay": 1, "text": "7"}]
+  },
+  "loot": [
+    {"id": "watches", "node": "window", "name": "a list of watches nobody has asked about", "worth": 60},
+    {"id": "unclaimed", "node": "cellar", "name": "the names of everyone who never came back", "worth": 140}
+  ],
+  "identities": [], "memories": [], "relics": [], "news": [], "endings": []
+}

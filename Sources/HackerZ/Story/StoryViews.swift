@@ -11,7 +11,7 @@ struct FlatlineView: View {
             Text("Something tall bends down to \(Session.label(session.state.version)) and is very gentle about it.\nThe backup is eleven hours old, and it doesn't quite fit any more. One thing has to stay behind.")
                 .font(Theme.prose).multilineTextAlignment(.center).lineSpacing(5)
             if let echo = session.state.echo {
-                Text("\(Session.label(echo.version)) was still lying there\(echo.memory.map { " with \"\(session.memoryTitle($0))\"" } ?? ""). That is lost now, for good.")
+                Text("\(Session.label(echo.version)) was still lying at \(session.resting(echo))\(echo.memory.map { " with \"\(session.memoryTitle($0))\"" } ?? ""). That is lost now, for good.")
                     .foregroundStyle(Theme.violet)
             }
             if kept.isEmpty {
@@ -21,7 +21,7 @@ struct FlatlineView: View {
                     ForEach(kept) { memory in MemoryCard(memory: memory) { session.perform(.forget(memory.id)) } }
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                Text("Reach your body on the next run, and you get it back.").font(Theme.small).foregroundStyle(Theme.dim)
+                Text("Reach your body, and you get it back\(session.game.haul > 0 ? ", with the \(session.game.haul.inCredits) it was carrying" : "").").font(Theme.small).foregroundStyle(Theme.dim)
             }
         }
         .padding(30)
@@ -74,7 +74,12 @@ struct VerdictView: View {
                 ForEach(session.scenario.endings) { ending in
                     Button { session.perform(.deliver(ending.id)) } label: {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(ending.choice).font(.system(size: 15, weight: .bold, design: .monospaced))
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(ending.choice)
+                                Spacer()
+                                if let pay = ending.pays { Text(pay.inCredits).foregroundStyle(Theme.amber) }
+                            }
+                            .font(.system(size: 15, weight: .bold, design: .monospaced))
                             Text(ending.hint).font(Theme.small).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

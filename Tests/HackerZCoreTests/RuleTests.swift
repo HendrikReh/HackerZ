@@ -340,7 +340,7 @@ import Testing
         let events = game.apply(.forget("a"))
         #expect(events.contains(.rebooted(version: 2, lost: "a")) && events.contains(.dayPassed(2)))
         #expect(game.state.memories == ["b"] && game.state.deck.isEmpty && game.state.phase == .desk)
-        #expect(game.state.echo == Echo(node: "safe", version: 1, memory: "a", programs: [Program(id: 1, .breaker, .bare, .direct)]))
+        #expect(game.state.echo == Echo(node: "safe", version: 1, memory: "a", programs: [Program(id: 1, .breaker, .bare, .direct)], job: nil, haul: Haul()))
     }
 
     @Test func theIceRemembersAcrossDeaths() {

@@ -9,12 +9,17 @@ struct GoalWidget: View {
         let hasRecord = session.state.run?.hasRecord == true
         WidgetFrame(widget: .goal, board: session.widgets, accent: Theme.violet) {
             VStack(alignment: .leading, spacing: 4) {
-                step("Copy \(session.scenario.prizeName)", isDone: hasRecord)
+                step("Copy \(session.scenario.prizeName)", isDone: hasRecord || session.game.isDone(session.scenario))
+                ForEach(session.game.knownLoot) { loot in
+                    Label("\(session.name(loot.node)): \(loot.worth.inCredits)", systemImage: "bag").font(Theme.small).foregroundStyle(Theme.amber)
+                        .help("\(loot.name.prefix(1).uppercased() + loot.name.dropFirst()). Not needed, but somebody would pay for it.")
+                }
                 step("Leave through an exit", isDone: false)
-                if let echo = session.state.echo {
+                if let echo = session.game.echo {
+                    let haul = session.game.worth(echo.haul.loot)
                     Label("\(Session.label(echo.version)) lies at \(session.name(echo.node))", systemImage: "figure.fall")
                         .font(Theme.small).foregroundStyle(Theme.violet)
-                        .help("Go there to get back its programs\(echo.memory.map { " and \"\(session.memoryTitle($0))\"" } ?? "").")
+                        .help("Go there to get back its programs\(echo.memory.map { " and \"\(session.memoryTitle($0))\"" } ?? "")\(haul > 0 ? " and \(haul.inCredits)" : "").")
                 }
             }
         }
@@ -66,7 +71,11 @@ struct MapWidget: View {
             context.fill(Path(square(center, 3.5)), with: .color(color.opacity(run.visited.contains(node.id) ? 1 : 0.6)))
             if session.focus == node.id { context.stroke(Path(square(center, 6.5)), with: .color(.white), lineWidth: 1.5) }
         }
-        if let echo = session.state.echo {
+        for loot in session.game.knownLoot {
+            let center = spot(session.scene.position(loot.node))
+            context.fill(Path(square(CGPoint(x: center.x - 7, y: center.y + 5), 2.2)), with: .color(Theme.amber))
+        }
+        if let echo = session.game.echo {
             context.stroke(Path(ellipseIn: square(spot(session.scene.position(echo.node)), 6.5)), with: .color(Theme.violet), lineWidth: 1.5)
         }
         for (index, item) in run.running.enumerated() {

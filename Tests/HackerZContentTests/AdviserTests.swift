@@ -167,8 +167,8 @@ func playClumsily(_ scenario: Scenario, _ seed: UInt64, _ follow: ([Event], Game
         let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/HackerZ/Resources/Voices")
         let index = try JSONDecoder().decode([String: [Int]].self, from: Data(contentsOf: folder.appending(path: speaker + ".json")))
         // Marrow has the tutorial and the house its own lines, the others share the deck.
-        let isMarrow = speaker == "marrow"
-        let wanted = Set(isMarrow ? Course.script : speaker == "house" ? House.script : Phrasebook(scenario).all), recorded = Set(index.keys)
+        let isMarrow = speaker == "marrow", jobs = try Contract.jobs(memories: scenario.memories)
+        let wanted = Set(isMarrow ? Course.script : speaker == "house" ? House.script : Phrasebook.script(for: [scenario] + jobs)), recorded = Set(index.keys)
         #expect(wanted.subtracting(recorded).isEmpty, "missing: \(wanted.subtracting(recorded).sorted())")
         #expect(recorded.subtracting(wanted).isEmpty, "no longer said: \(recorded.subtracting(wanted).sorted())")
 

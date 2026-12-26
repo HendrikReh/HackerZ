@@ -159,7 +159,7 @@ public struct Adviser: Sendable {
             lines.append(Line(.advice, "take", has(.leech) ? Phrasebook.take : Phrasebook.takeNothing))
         }
         if run.tick == 0 {
-            if let echo = game.state.echo {
+            if let echo = game.echo {
                 lines.append(Line(.advice, "start", book.startWithEcho(echo.node)))
             } else if !has(.leech) {
                 lines.append(Line(.advice, "start", Phrasebook.startUnarmed))
@@ -170,6 +170,7 @@ public struct Adviser: Sendable {
         // The basics, for as long as they may still be new.
         guard game.state.runs <= 2 else { return lines }
         if !game.documents(at: here).isEmpty { lines.append(Line(.advice, "files", Phrasebook.files)) }
+        if has(.leech), !game.loot(at: here).isEmpty { lines.append(Line(.advice, "loot", Phrasebook.loot)) }
         if (run.locks[vault] ?? 0) > 0, game.objection(to: .say("")) == nil {
             lines.append(Line(.advice, "vault", book.vault()))
         } else if has(.breaker), !run.running.contains(where: { $0.program.payload == .breaker }),

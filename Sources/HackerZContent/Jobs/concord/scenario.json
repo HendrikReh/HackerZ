@@ -1,0 +1,60 @@
+{
+  "id": "concord",
+  "title": "The Shopping List",
+  "prize": "the shopping list",
+  "target": "Concord",
+  "terms": {"credits": 450, "reputation": 20, "needs": 10,
+            "aftermath": "CONCORD denies having a shopping list. CONCORD also denies having lost it."},
+  "start": "lift",
+  "recordNode": "data",
+  "recordDocument": "shopping-list",
+  "nodes": [
+    {"id": "lift", "name": "Goods Lift", "model": "gate", "position": [-8.8, -0.6, 1], "exitClosesAfter": 8,
+     "blurb": "It goes to every floor, and stops at the ones you were not asked to."},
+    {"id": "plan", "name": "Open Plan", "model": "hub", "position": [-5, 0.3, 0],
+     "blurb": "Two hundred desks. All the chairs are tucked in at the same angle."},
+    {"id": "meeting", "name": "Meeting Room", "model": "data", "position": [-4.2, 1.9, -4.8],
+     "blurb": "A whiteboard, and four pens that are empty."},
+    {"id": "pantry", "name": "Tea Kitchen", "model": "data", "position": [-2.2, -1.4, 4.8],
+     "blurb": "There is one microwave. There are eleven notices about the microwave."},
+    {"id": "corridor", "name": "Long Corridor", "model": "hub", "position": [-0.6, 0.3, 0],
+     "blurb": "The carpet is there so that nobody hears who is leaving."},
+    {"id": "claims", "name": "Claims", "model": "cold", "position": [2.8, 1.7, -4.6], "lock": 1,
+     "blurb": "Every death in the city, waiting to be believed."},
+    {"id": "legal", "name": "Legal", "model": "data", "position": [3.2, -0.8, 4.4],
+     "blurb": "The quietest room in the building. It is not that kind of quiet."},
+    {"id": "data", "name": "Data Room", "model": "vault", "position": [5.8, 0.5, -0.4], "lock": 2, "staff": false,
+     "blurb": "It used to be somewhere else. It would like you to know that."},
+    {"id": "stairs", "name": "Fire Stairs", "model": "gate", "position": [9.4, -1.2, 2.2], "exitClosesAfter": 13,
+     "blurb": "Thirty-three floors, all of them down."}
+  ],
+  "edges": [
+    {"a": "lift", "b": "plan"},
+    {"a": "plan", "b": "meeting"},
+    {"a": "plan", "b": "pantry"},
+    {"a": "plan", "b": "corridor"},
+    {"a": "pantry", "b": "corridor"},
+    {"a": "corridor", "b": "claims"},
+    {"a": "corridor", "b": "legal"},
+    {"a": "corridor", "b": "data"},
+    {"a": "legal", "b": "stairs"},
+    {"a": "data", "b": "stairs", "oneWay": true}
+  ],
+  "ice": [
+    {"id": "intern", "name": "Intern", "kind": "sentry", "loop": ["meeting", "plan", "pantry", "plan"]},
+    {"id": "auditor", "name": "Auditor", "kind": "sentry", "loop": ["plan", "corridor", "legal", "corridor"]},
+    {"id": "adjuster", "name": "Adjuster", "kind": "black", "loop": ["claims"]}
+  ],
+  "vault": {
+    "node": "data",
+    "clues": ["whiteboard", "moving"],
+    "words": [{"weekdays": [1, 2, 3, 4, 5, 6, 7], "text": "CANDLEMAS"}],
+    "numbers": [{"fromDay": 1, "text": "33"}]
+  },
+  "loot": [
+    {"id": "seating", "node": "meeting", "name": "who sits next to whom on the board, and why", "worth": 80},
+    {"id": "settlements", "node": "legal", "name": "settlements nobody was meant to see", "worth": 150},
+    {"id": "premiums", "node": "claims", "name": "what the rich pay to be written down", "worth": 220}
+  ],
+  "identities": [], "memories": [], "relics": [], "news": [], "endings": []
+}

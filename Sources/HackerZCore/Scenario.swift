@@ -38,6 +38,8 @@ public struct Scenario: Codable, Sendable {
         public struct Word: Codable, Sendable { public let weekdays: [Int]; public let text: String }
         public struct Number: Codable, Sendable { public let fromDay: Int; public let text: String }
         public let node: NodeID
+        /// The texts that lead to the phrase, for the scripted players and the tests.
+        public let clues: [String]?
         public let words: [Word]
         public let numbers: [Number]
 
@@ -104,6 +106,29 @@ public struct Scenario: Codable, Sendable {
         public let title: String
         public let text: String
         public let headlines: [String]
+        /// In credits. Nobody pays if it is missing.
+        public let pays: Int?
+    }
+
+    /// What a small job is worth. The main contract has no terms, it ends the story.
+    public struct Terms: Codable, Sendable {
+        public let credits: Int
+        public let reputation: Int
+        /// The reputation it takes before anybody asks you.
+        public let needs: Int
+        /// What the city reads the next morning.
+        public let aftermath: String
+
+        /// The reputation on top if nobody has seen you.
+        public var bonus: Int { Int((Double(reputation) * Balance.cleanBonus).rounded(.up)) }
+    }
+
+    /// Data that somebody would pay for. Only a Leech can take it.
+    public struct Loot: Codable, Identifiable, Sendable {
+        public let id: String
+        public let node: NodeID
+        public let name: String
+        public let worth: Int
     }
 
     public struct Document: Codable, Identifiable, Sendable {
@@ -129,11 +154,15 @@ public struct Scenario: Codable, Sendable {
         public func exists(on day: Int) -> Bool { day >= fromDay && day <= (untilDay ?? .max) }
     }
 
+    /// Tells jobs apart in saved games. The title if it is missing.
+    private let key: String?
     public let title: String
     /// What you are there for, in the middle of a sentence. The title if it is missing.
     private let prize: String?
     /// The tutorial. It ends when you are out, so nobody waits for what you bring.
     private let practice: Bool?
+    public let terms: Terms?
+    private let valuables: [Loot]?
     public let target: String
     public let start: NodeID
     public let recordNode: NodeID
@@ -150,7 +179,9 @@ public struct Scenario: Codable, Sendable {
     /// Filled in by the loader. Texts live in their own files.
     public var documents: [Document] = []
 
+    public var id: String { key ?? title }
     public var prizeName: String { prize ?? title }
+    public var loot: [Loot] { valuables ?? [] }
     public var isPractice: Bool { practice == true }
 
     public func node(_ id: NodeID) -> Node? { nodes.first { $0.id == id } }
@@ -225,7 +256,8 @@ extension Scenario.IceSpec {
 
 extension Scenario {
     private enum CodingKeys: String, CodingKey {
-        case title, prize, practice, target, start, recordNode, recordDocument, nodes, edges, ice, vault
+        case key = "id", valuables = "loot"
+        case title, prize, practice, terms, target, start, recordNode, recordDocument, nodes, edges, ice, vault
         case identities, memories, relics, news, endings
     }
 
@@ -241,6 +273,7 @@ extension Scenario {
         unique(documents.map(\.id), "document")
         unique(memories.map(\.id), "memory")
         unique(ice.map(\.id), "ICE")
+        unique(loot.map(\.id), "loot")
         check(known.contains(start), "Start node \(start) does not exist")
         check(known.contains(recordNode), "Record node \(recordNode) does not exist")
         check(known.contains(vault.node), "Vault node \(vault.node) does not exist")
@@ -273,13 +306,22 @@ extension Scenario {
             check(known.contains(relic.node) && texts.contains(relic.document), "Relic \(relic.name) is incomplete")
         }
         for person in identities { check(texts.contains(person.knownFrom), "Nothing reveals \(person.name)") }
-        check(isPractice || identities.contains(where: \.holds), "No badge holds")
+        for item in loot { check(known.contains(item.node) && item.worth > 0, "Loot \(item.id) is worth nothing or nowhere") }
+        for clue in vault.clues ?? [] { check(texts.contains(clue), "The clue \(clue) has no text") }
+        // Without it, whoever is locked in stays there forever.
+        check(ice.contains { $0.kind == .black && $0.fromDay <= 1 }, "Nobody comes after a lockdown")
+        let isMain = !isPractice && terms == nil
+        check(!isMain || identities.contains(where: \.holds), "No badge holds")
         for day in 1...14 {
             check(vault.phrase(on: day).contains(where: \.isLetter) && vault.phrase(on: day).contains(where: \.isNumber),
                   "No vault phrase on day \(day)")
         }
-        check(news.contains { $0.day == 1 }, "No news on day 1")
-        check(isPractice || endings.count >= 2, "Too few endings")
+        check(terms != nil || news.contains { $0.day == 1 }, "No news on day 1")
+        check(!isMain || endings.count >= 2, "Too few endings")
+        if let terms {
+            check(terms.credits > 0 && terms.reputation > 0 && !terms.aftermath.isEmpty, "The job pays nothing")
+            check(documents.contains { $0.place == "inbox" }, "Nobody offers the job")
+        }
         return found
     }
 }

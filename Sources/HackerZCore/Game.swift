@@ -1,18 +1,32 @@
 /// The rules. Feed it actions, show the events.
 public struct Game: Sendable {
-    public let scenario: Scenario
+    public let world: World
+    /// The job the next run is about, or the one you are on.
+    public private(set) var scenario: Scenario
     public private(set) var state: GameState
 
-    public init(_ scenario: Scenario, seed: UInt64) {
-        self.scenario = scenario
-        state = GameState(memories: scenario.memories.map(\.id), random: SplitMix64(seed: seed))
-        state.library = scenario.documents.filter { $0.place == "inbox" && $0.exists(on: 1) }.map(\.id)
+    public init(_ main: Scenario, jobs: [Scenario] = [], seed: UInt64) {
+        world = World(main, jobs)
+        scenario = main
+        state = GameState(memories: main.memories.map(\.id), random: SplitMix64(seed: seed))
+        state.library = mail
     }
 
     /// Continue a saved game.
-    public init(_ scenario: Scenario, state: GameState) {
-        self.scenario = scenario
+    public init(_ main: Scenario, jobs: [Scenario] = [], state: GameState) {
+        world = World(main, jobs)
         self.state = state
+        if let chosen = world.scenario(state.job) { scenario = chosen } else {
+            // The job is no longer part of the game, so whoever was on it is home again.
+            scenario = main
+            self.state.job = nil
+            if state.run != nil { (self.state.run, self.state.phase) = (nil, .desk) }
+        }
+        // Before there were several jobs, everybody died on the main one.
+        let counted = state.career.deaths.values.reduce(0, +)
+        if counted < state.version - 1 { self.state.career.deaths[main.id, default: 0] += state.version - 1 - counted }
+        // Mail that has come with a newer version.
+        if self.state.phase == .desk { self.state.library += mail.filter { !state.library.contains($0) } }
     }
 
     /// Does one thing. An action that is not allowed changes nothing and returns `refused`.
@@ -28,6 +42,8 @@ public struct Game: Sendable {
             if let index = state.deck.firstIndex(where: { $0.id == id }) { state.deck[index] = Program(id: id, payload, mask, delivery) }
         case .scrap(let id): state.deck.removeAll { $0.id == id }
         case .wear(let id): state.badge = id
+        case .choose(let job): choose(job)
+        case .buy(let ware): buy(ware, &events)
         case .sleep: startNewDay(&events)
         case .jackIn: jackIn(&events)
         case .move(let node): move(to: node, &events)
@@ -42,6 +58,12 @@ public struct Game: Sendable {
         case .deliver(let id):
             state.ending = id
             state.phase = .epilogue
+            if let pay = scenario.endings.first(where: { $0.id == id })?.pays, pay > 0 {
+                state.career.credits += pay
+                var payday = Payday()
+                payday.pay = pay
+                events.append(.paid(payday))
+            }
             events.append(.ended(id))
         }
         return events
@@ -52,6 +74,24 @@ public struct Game: Sendable {
     public func has(_ perk: Scenario.Perk) -> Bool {
         scenario.memories.contains { $0.perk == perk && state.memories.contains($0.id) }
     }
+
+    /// Nobody offers a job to someone they have never heard of.
+    public func isOffered(_ job: Scenario) -> Bool { state.career.reputation >= job.terms?.needs ?? 0 }
+    public func isDone(_ job: Scenario) -> Bool { state.career.done[job.id] != nil }
+
+    /// Texts from every job, not only from this one.
+    public func document(_ id: String) -> Scenario.Document? {
+        for scenario in world.all { if let document = scenario.document(id) { return document } }
+        return nil
+    }
+
+    /// What a haul will bring.
+    public func worth(_ loot: [String]) -> Int { world.all.flatMap(\.loot).filter { loot.contains($0.id) }.reduce(0) { $0 + $1.worth } }
+    /// What you are carrying right now. Not yours yet.
+    public var haul: Int { state.run.map { worth($0.haul.loot) } ?? 0 }
+
+    /// Your last body, if it lies in this network.
+    public var echo: Echo? { state.echo?.job == state.job ? state.echo : nil }
 
     public var disk: Int { state.hardware.disk + (has(.deckSpace) ? 2 : 0) }
     public var diskUsed: Int { state.deck.reduce(0) { $0 + $1.size } }
@@ -82,7 +122,29 @@ public struct Game: Sendable {
         }
     }
 
-    public func holdsRecord(_ node: NodeID) -> Bool { node == scenario.recordNode && state.run?.hasRecord == false }
+    public func holdsRecord(_ node: NodeID) -> Bool { node == scenario.recordNode && state.run?.hasRecord == false && !isDone(scenario) }
+
+    /// What is worth money at a node. If a dead copy has it, you find it there and not here.
+    public func loot(at node: NodeID) -> [Scenario.Loot] {
+        scenario.loot.filter { $0.node == node && isThere($0) }
+    }
+
+    /// Loot in places you have been to, now or on an earlier run.
+    public var knownLoot: [Scenario.Loot] {
+        scenario.loot.filter { isThere($0) && (state.run?.visited.contains($0.node) == true || state.career.places.contains(place($0.node))) }
+    }
+
+    /// Loot you have seen in this house and left there.
+    public func knownLoot(in job: Scenario) -> [Scenario.Loot] {
+        job.loot.filter { isThere($0) && state.career.places.contains(job.id + "/" + $0.node) }
+    }
+
+    private func isThere(_ loot: Scenario.Loot) -> Bool {
+        !state.career.sold.contains(loot.id) && state.run?.haul.loot.contains(loot.id) != true && state.echo?.haul.loot.contains(loot.id) != true
+    }
+
+    private func place(_ node: NodeID) -> String { scenario.id + "/" + node }
+    private func hasData(_ node: NodeID) -> Bool { holdsRecord(node) || !documents(at: node).isEmpty || !loot(at: node).isEmpty }
 
     public func exitIsOpen(_ node: NodeID) -> Bool {
         scenario.node(node)?.exitClosesAfter != nil && state.run?.closedExits.contains(node) == false
@@ -135,7 +197,7 @@ public struct Game: Sendable {
         case .rebuild(let id, let payload, let mask, let delivery):
             guard state.phase == .desk else { return "You can only change the deck at the desk." }
             guard let old = program(id) else { return "That program is not in the deck." }
-            guard !old.isGift else { return "Another copy built this one. You can't change it." }
+            guard !old.isGift else { return "Somebody else built this one. You can't change it." }
             let new = Program(id: id, payload, mask, delivery)
             guard new != old else { return "Those are the parts it has now." }
             return diskUsed - old.size + new.size <= disk ? nil : "Not enough disk space."
@@ -146,6 +208,12 @@ public struct Game: Sendable {
             guard state.phase == .desk else { return "Badges are set at the desk." }
             guard let id else { return nil }
             return knownIdentities.contains { $0.id == id } ? nil : "You know nobody by that name."
+        case .choose(let id):
+            guard state.phase == .desk else { return "Not from here." }
+            guard let job = world.scenario(id) else { return "Nobody knows about that job." }
+            guard isOffered(job) else { return "Nobody asks you yet. Takes \(job.terms?.needs ?? 0) reputation." }
+            return state.job == id ? "That is where you are going." : nil
+        case .buy(let ware): return objectionToBuy(ware)
         case .sleep, .jackIn:
             return state.phase == .desk ? nil : "Not from here."
         case .move(let node): return objectionToMove(node)
@@ -181,7 +249,8 @@ public struct Game: Sendable {
         var all: [Action]
         switch state.phase {
         case .desk:
-            all = [.sleep, .jackIn] + knownIdentities.map { .wear($0.id) }
+            all = [.sleep, .jackIn] + knownIdentities.map { .wear($0.id) } + Ware.allCases.map { .buy($0) }
+            all += [.choose(nil)] + world.jobs.map { .choose($0.id) }
             for payload in Payload.allCases { for mask in Mask.allCases { for delivery in Delivery.allCases {
                 all.append(.build(payload, mask, delivery))
             } } }
@@ -260,7 +329,26 @@ public struct Game: Sendable {
         state.flagged = []
         state.seen = state.seen.mapValues { max(0, $0 - Balance.forgottenPerDay) }.filter { $0.value > 0 }
         events.append(.dayPassed(state.day))
-        add(scenario.documents.filter { $0.place == "inbox" && $0.exists(on: state.day) }.map(\.id), &events)
+        add(mail, &events)
+    }
+
+    /// Everything anybody has reason to send you today.
+    private var mail: [String] {
+        world.all.filter(isOffered).flatMap(\.documents).filter { $0.place == "inbox" && $0.exists(on: state.day) }.map(\.id)
+    }
+
+    private mutating func choose(_ job: String?) {
+        guard let next = world.scenario(job) else { return }
+        state.job = job
+        scenario = next
+    }
+
+    private mutating func buy(_ ware: Ware, _ events: inout [Event]) {
+        guard let offer = offer(ware) else { return }
+        state.career.credits -= offer.price
+        if let part = ware.part { state.hardware[keyPath: part] = offer.to }
+        if let new = ware.program { state.deck.append(Program(id: takeProgramID(), new.payload, new.mask, new.delivery, isGift: true)) }
+        events.append(.bought(ware))
     }
 
     private mutating func add(_ documents: [String], _ events: inout [Event]) {
@@ -308,6 +396,7 @@ public struct Game: Sendable {
         guard scenario.hops(from: run.position, to: node) <= reach(of: program, at: node) else { return "Out of reach." }
         if program.mask == .mirror {
             guard let badge = state.badge else { return "Mirror needs a badge. Set one at the desk." }
+            guard scenario.identities.contains(where: { $0.id == badge }) else { return "Nobody here knows that badge." }
             if state.flagged.contains(badge) { return "That badge has been flagged." }
         }
         let locked = (run.locks[node] ?? 0) > 0
@@ -316,7 +405,7 @@ public struct Game: Sendable {
         case .breaker: locked ? nil : "Nothing to break there."
         case .leech:
             if locked { run.isBreaking(node) ? nil : "Locked." }
-            else { holdsRecord(node) || !documents(at: node).isEmpty ? nil : "Nothing to copy there." }
+            else { hasData(node) ? nil : "Nothing to copy there." }
         case .lull:
             if program.delivery == .delayed || run.ice.contains(where: { $0.position == node && $0.isAwake }) { nil }
             // A Lull also covers up what your own programs are doing.
@@ -348,8 +437,9 @@ public struct Game: Sendable {
     /// Echoes and relics come to you as soon as you arrive.
     private mutating func pickUp(_ events: inout [Event]) {
         guard let here = state.run?.position else { return }
-        if let echo = state.echo, echo.node == here {
+        if let echo, echo.node == here {
             state.echo = nil
+            state.run?.haul.loot += echo.haul.loot
             if let memory = echo.memory { state.memories.append(memory) }
             for old in echo.programs {
                 state.deck.append(Program(id: takeProgramID(), old.payload, old.mask, old.delivery, isGift: true))
@@ -388,14 +478,36 @@ public struct Game: Sendable {
     private mutating func jackOut(_ events: inout [Event]) {
         guard let run = state.run else { return }
         events.append(.jackedOut(run.position, withRecord: run.hasRecord))
-        if run.hasRecord {
-            add([scenario.recordDocument], &events)
+        if run.hasRecord { add([scenario.recordDocument], &events) }
+        cashIn(run, &events)
+        if run.hasRecord, scenario.terms == nil {
             state.escape = Escape(exit: run.position, ticks: run.tick, trace: run.trace)
             state.run = nil
             state.phase = .verdict
         } else {
+            // What is done is done. Back to what this is all about.
+            if run.hasRecord { choose(nil) }
             startNewDay(&events)
         }
+    }
+
+    /// You are out, so now it is yours: the pay, the haul, and what people say about you.
+    private mutating func cashIn(_ run: Run, _ events: inout [Event]) {
+        guard !scenario.isPractice else { return }
+        var payday = Payday()
+        if run.hasRecord, let terms = scenario.terms {
+            payday.job = scenario.id
+            payday.pay = terms.credits
+            payday.fame = terms.reputation
+            if run.isClean { payday.clean = terms.bonus }
+            state.career.done[scenario.id] = state.day
+        }
+        payday.haul = worth(run.haul.loot)
+        state.career.sold.formUnion(run.haul.loot)
+        for node in run.visited where state.career.places.insert(place(node)).inserted { payday.places += Balance.reputationPerPlace }
+        state.career.credits += payday.credits
+        state.career.reputation += payday.reputation
+        if !payday.isNothing { events.append(.paid(payday)) }
     }
 
     // MARK: Programs
@@ -429,7 +541,7 @@ public struct Game: Sendable {
     private func prepared(_ program: Program, at node: NodeID) -> Running {
         var work = switch program.payload {
         case .breaker: Double(Balance.breakerWork - (has(.nimble) ? Balance.nimbleSaves : 0))
-        case .leech: Double(holdsRecord(node) ? Balance.recordWork : Balance.leechWork)
+        case .leech: Double(holdsRecord(node) ? Balance.recordWork : loot(at: node).isEmpty ? Balance.leechWork : Balance.lootWork)
         case .lull: 0.0
         }
         if program.mask == .drift { work *= Balance.driftFactor }
@@ -503,7 +615,7 @@ public struct Game: Sendable {
         let node = item.node
         let locks = state.run?.locks[node] ?? 0
         let isUseful = item.program.payload == .breaker
-            ? locks > 0 : locks == 0 && (holdsRecord(node) || !documents(at: node).isEmpty)
+            ? locks > 0 : locks == 0 && hasData(node)
         // The ICE may have learned to block it since it was started.
         guard isUseful, state.familiarity(item.program) != .blocked else { return fizzle(item, &events) }
         announce(item.program, at: node, &events)
@@ -517,6 +629,11 @@ public struct Game: Sendable {
                 events.append(.recordTaken)
             }
             add(documents(at: node).map(\.id), &events)
+            let loot = loot(at: node).map(\.id)
+            if !loot.isEmpty {
+                state.run?.haul.loot += loot
+                events.append(.looted(loot))
+            }
         }
         learn(item.program, &events)
         if item.program.payload == .breaker, locks > 1, let index = state.run?.running.firstIndex(where: { $0.id == item.id }) {
@@ -663,6 +780,7 @@ public struct Game: Sendable {
                 return
             }
             events.append(.caught(by: ice.id))
+            state.run!.haul.wasSeen = true
             state.run!.trace += Balance.sentryContactNoise
             state.run!.ice[index].idleTicks = Balance.sentryReportTicks
             state.run!.ice[index].isReporting = true
@@ -690,7 +808,11 @@ public struct Game: Sendable {
         guard let run = state.run else { return }
         if let old = state.echo { events.append(.echoLost(memory: old.memory)) }
         state.memories.removeAll { $0 == memory }
-        state.echo = Echo(node: run.position, version: state.version, memory: memory, programs: state.deck)
+        // What the last one was carrying is back where it came from. What this one was carrying stays with it.
+        var haul = Haul()
+        haul.loot = run.haul.loot
+        state.echo = Echo(node: run.position, version: state.version, memory: memory, programs: state.deck, job: state.job, haul: haul)
+        state.career.deaths[scenario.id, default: 0] += 1
         state.deck = []
         state.version += 1
         events.append(.rebooted(version: state.version, lost: memory))

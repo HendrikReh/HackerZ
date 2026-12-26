@@ -56,7 +56,7 @@ struct HackerZApp: App {
             CommandMenu("Sound") {
                 Toggle("Mute", isOn: $isMuted).keyboardShortcut("m", modifiers: [.command, .shift])
                 Divider()
-                if let main = launch.stage?.main { VoiceMenu(voice: main.sound.voice, sample: Phrasebook(main.scenario).sample) }
+                if let main = launch.stage?.main { VoiceMenu(voice: main.sound.voice, sample: Phrasebook(main.main).sample) }
             }
         }
         .onChange(of: isMuted, initial: true) { launch.stage?.main.sound.isMuted = isMuted }
@@ -105,7 +105,7 @@ private final class Launch {
         result = Result {
             let options = Options(CommandLine.arguments)
             let scenario = try Contract.record026(folder: options.content)
-            return Stage(Session(scenario, options: options), practiceJob: try Contract.practice(memories: scenario.memories))
+            return Stage(Session(scenario, jobs: try Contract.jobs(memories: scenario.memories), options: options), practiceJob: try Contract.practice(memories: scenario.memories))
         }
     }
 }
@@ -163,7 +163,7 @@ struct RootView: View {
                     GeometryReader { space in
                         let scale = Enlarged<EmptyView>.scale(in: space.size)
                         // Above the news on the desk.
-                        Subtitle(voice: session.sound.voice, host: session.scenario.target, scale: scale)
+                        Subtitle(voice: session.sound.voice, host: session.main.target, scale: scale)
                             .padding(.bottom, 62 * scale)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     }

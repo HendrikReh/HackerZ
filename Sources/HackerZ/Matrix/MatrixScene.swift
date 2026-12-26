@@ -39,6 +39,8 @@ final class MatrixScene {
     @ObservationIgnored private var record: Entity?
     @ObservationIgnored private var echo: Entity?
     @ObservationIgnored private var relic: Entity?
+    /// Something that sells, at every place where you have seen it.
+    @ObservationIgnored private var bags: [Entity] = []
     /// Parts that turn, each with the direction that is up for it.
     @ObservationIgnored private var spinners: [(part: Entity, up: SIMD3<Float>)] = []
     @ObservationIgnored private var glides: [Glide] = []
@@ -280,8 +282,18 @@ final class MatrixScene {
             return lamp
         }
 
+        record?.isEnabled = run.hasRecord || !game.isDone(game.scenario)
         record?.position = run.hasRecord ? position(run.position) + [0, 1.35, 0] : position(game.scenario.recordNode) + [0, 1.8, 0]
-        show(echo, at: game.state.echo?.node, beside: [-0.95, -0.1, 0.95])
+        removeBags()
+        for loot in game.knownLoot {
+            guard let bag = copy("record") else { continue }
+            colour(bag, edges: Theme.amber)
+            bag.scale = .one * 0.75
+            bag.position = position(loot.node) + [-0.95, 0.35, 0.9]
+            root.addChild(bag)
+            bags.append(bag)
+        }
+        show(echo, at: game.echo?.node, beside: [-0.95, -0.1, 0.95])
         let left = game.scenario.relics.first { !game.state.relicsTaken.contains($0.name) }
         show(relic, at: left?.node, beside: [-0.95, -0.1, 0.95])
 
@@ -315,6 +327,15 @@ final class MatrixScene {
         lamps = []
     }
 
+    private func removeBags() {
+        for bag in bags {
+            bag.removeFromParent()
+            let turning = parts(of: bag, named: "spin")
+            spinners.removeAll { turning.contains($0.part) }
+        }
+        bags = []
+    }
+
     // MARK: Posing
 
     /// Shows the network by itself. The next `arrange` puts a game back into it.
@@ -327,6 +348,8 @@ final class MatrixScene {
         for beam in steps.values { beam.removeFromParent() }
         steps = [:]
         removeLamps()
+        removeBags()
+        record?.isEnabled = true
         record?.position = position(scenario.recordNode) + [0, 1.8, 0]
         for node in scenario.nodes { nodes[node.id].map { colour($0, edges: Self.color(of: node), strength: 0.75) } }
         for link in links { cover(link.entity, with: paint(Theme.line)) }

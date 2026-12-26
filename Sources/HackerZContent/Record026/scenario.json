@@ -1,4 +1,5 @@
 {
+  "id": "record026",
   "title": "Record 026",
   "target": "Meridian",
   "start": "gate",
@@ -82,6 +83,12 @@
     {"id": "song", "title": "A song without its words", "perk": "lullaby", "effect": "ICE sleeps 2 ticks longer",
      "text": "Four falling notes, then one that climbs. Someone sang it to you, or you sang it to someone. That is the part you would most like to know."}
   ],
+  "loot": [
+    {"id": "unanswered", "node": "mail", "name": "letters that nobody answered", "worth": 90},
+    {"id": "nightshift", "node": "roster", "name": "what the night shift is paid to forget", "worth": 120},
+    {"id": "complaints", "node": "compliance", "name": "complaints, all of them", "worth": 190},
+    {"id": "payments", "node": "cold", "name": "who has stopped paying for whom", "worth": 240}
+  ],
   "relics": [
     {"node": "dead", "name": "Y's lullaby", "document": "y-note", "payload": "lull", "mask": "drift", "delivery": "relay"}
   ],
@@ -98,11 +105,11 @@
     {"day": 8, "text": "The war is in its second week. MERIDIAN is still open. Visiting hours are unchanged."}
   ],
   "endings": [
-    {"id": "client", "choice": "Deliver it to Marrow", "hint": "The job, as agreed. Low Water gets the last copy of you.",
+    {"id": "client", "pays": 2000, "choice": "Deliver it to Marrow", "hint": "The job, as agreed. Low Water gets the last copy of you.",
      "title": "Low Water",
      "text": "Marrow counts out the money without looking at the drive. Then Marrow does look at it, for a long time, the way you look at a photograph.\n\n\"We'll be careful with it,\" says Marrow. It is the first thing Marrow has ever told you that sounds rehearsed.\n\nThree nights later somebody breaks into a tower on the other side of the city. The signature is perfect. It is yours. You were asleep.",
      "headlines": ["LOW WATER takes the Basin in one night. \"They knew every door.\"", "HACKERZ strike again. Police raise estimate of crew size to twenty-seven."]},
-    {"id": "rival", "choice": "Sell it to Concord", "hint": "Twice the money. The insurers get the last copy of you.",
+    {"id": "rival", "pays": 4000, "choice": "Sell it to Concord", "hint": "Twice the money. The insurers get the last copy of you.",
      "title": "Continuity",
      "text": "Concord sends a car. Concord has a lounge, and a form, and a pen that is warm when you pick it up.\n\nThe form is short. In the box marked *relationship to the deceased* somebody has already typed *self*.\n\nThey pay in full. On the way out you pass a room with a glass wall. Behind it, twenty-five chairs. One of them is being wheeled out to make space.",
      "headlines": ["CONCORD CONTINUITY announces \"a security team that never sleeps, never leaves and never asks for a raise\".", "HACKERZ gone quiet. Citizens advised to go on changing their passwords."]},
