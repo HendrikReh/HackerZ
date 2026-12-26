@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HackerZ</title>
+  <meta name="description" content="A cyberpunk hacking game for the Mac. Break into a clinic, copy one record, get out. The network learns your tricks, and if you die in there, the next copy of you wakes up tomorrow.">
+  <meta name="theme-color" content="#03050a">
+  <link rel="canonical" href="https://hendrikreh.github.io/HackerZ/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="HackerZ">
+  <meta property="og:description" content="A cyberpunk hacking game for the Mac. Break in. Copy one record. Get out.">
+  <meta property="og:url" content="https://hendrikreh.github.io/HackerZ/">
+  <meta property="og:image" content="https://hendrikreh.github.io/HackerZ/assets/social-preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The word HackerZ over a network of glowing wireframe models: gates, servers, red guards and a vault.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="wrap bar">
+    <a class="brand" href="#top" aria-label="HackerZ, start of the page"><img src="assets/wordmark.svg" alt="" width="580" height="100"></a>
+    <nav aria-label="Main menu">
+      <a href="#night">The job</a>
+      <a href="#programs">Programs</a>
+      <a href="#voices">Voices</a>
+      <a href="guide.html">Guide</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/HendrikReh/HackerZ">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="title">
+      <video id="opening" poster="assets/hero.webp" width="1600" height="900" muted loop playsinline preload="metadata" aria-label="The network of the clinic in 3D: glowing wireframe gates, servers and a vault, joined by lines. Red guards move from one to the next.">
+        <source src="assets/hero.mp4" type="video/mp4">
+      </video>
+      <div class="wrap">
+        <h1 id="title"><img src="assets/wordmark.svg" alt="HackerZ" width="580" height="100"></h1>
+        <p class="pitch">Break in. Copy one record. Get out.<br>Die in there, and you wake up tomorrow.<br>You always do.</p>
+        <div class="menu">
+          <a href="#install">Build the game<small>Three commands, about a minute</small></a>
+          <a href="guide.html">Player’s guide</a>
+          <a href="https://github.com/HendrikReh/HackerZ">Source code</a>
+        </div>
+        <p class="needs-mac">For Macs with macOS 27. Plays offline.<br>No account, no ads, no tracking.</p>
+      </div>
+      <button class="quiet hush" type="button" data-film="opening" hidden>Pause</button>
+    </section>
+
+    <div class="trace" id="trace" aria-hidden="true">
+      <div class="wrap"><span>TRACE</span><i><b></b></i><output>0%</output></div>
+    </div>
+
+    <section class="wrap block" id="night" aria-labelledby="night-title">
+      <h2 id="night-title">One night in the clinic</h2>
+      <p class="lead">You are Z, the last of 26 copies of the same person. Your client wants Record 026 from the vault of Meridian, a clinic where rich people have themselves written down in case of accidents.</p>
+      <p class="lead">“Do not open it,” he writes. “I say that to everybody, and everybody opens it.”</p>
+      <figure class="film">
+        <video id="run" poster="assets/run.webp" width="1440" height="900" muted loop playsinline preload="none" aria-label="A run in the game. Programs start, the trace rises and the deck warns of the Mortician. It reaches the player in the Cold Aisle, and the screen turns red.">
+          <source src="assets/run.mp4" type="video/mp4">
+        </video>
+        <figcaption><span>Filmed in the game, without sound. This run ends badly.</span><button class="quiet" type="button" data-film="run" hidden>Pause</button></figcaption>
+      </figure>
+      <div class="rules">
+        <div>
+          <h3>Nothing moves until you do</h3>
+          <p>There is no clock to beat. Read, plan and look around for as long as you like. The tension comes from what your next move will cost.</p>
+        </div>
+        <div>
+          <h3>The trace never goes down</h3>
+          <p>Time feeds it, and noise feeds it more. At 100 they lock the house, the exits close one after the other, and the worst of the guards comes for you.</p>
+        </div>
+        <div>
+          <h3>People are softer than locks</h3>
+          <p>Their mail, their rosters and their complaints are lying around in there. A door that asks for a phrase can be forced. It can also be answered.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap block" id="programs" aria-labelledby="programs-title" style="padding-top:0">
+      <h2 id="programs-title">You write the programs. They take notes.</h2>
+      <p class="lead">A program has three parts: what it does, how it hides and how it gets there. Every use teaches the clinic something. Build one here and use it a few times.</p>
+      <form class="bench" id="bench">
+        <div class="panel">
+          <fieldset>
+            <legend>What it does</legend>
+            <div class="parts">
+              <label><input type="radio" name="payload" value="breaker" checked>Breaker<small>size 3</small></label>
+              <label><input type="radio" name="payload" value="leech">Leech<small>size 2</small></label>
+              <label><input type="radio" name="payload" value="lull">Lull<small>size 2</small></label>
+            </div>
+            <p data-about="payload">Opens locks, one after the other. Hard work for the processor.</p>
+          </fieldset>
+          <fieldset>
+            <legend>How it hides</legend>
+            <div class="parts">
+              <label><input type="radio" name="mask" value="bare" checked>Bare<small>+0</small></label>
+              <label><input type="radio" name="mask" value="mirror">Mirror<small>+1</small></label>
+              <label><input type="radio" name="mask" value="drift">Drift<small>+1</small></label>
+            </div>
+            <p data-about="mask">No mask. Loud, and they learn what it does twice as quickly.</p>
+          </fieldset>
+          <fieldset>
+            <legend>How it gets there</legend>
+            <div class="parts">
+              <label><input type="radio" name="delivery" value="direct" checked>Direct<small>+0</small></label>
+              <label><input type="radio" name="delivery" value="planted">Planted<small>+1</small></label>
+              <label><input type="radio" name="delivery" value="relay">Relay<small>+2</small></label>
+            </div>
+            <p data-about="delivery">From next door, and it stops if you walk away.</p>
+          </fieldset>
+        </div>
+        <div class="panel made" style="--tone:var(--amber)">
+          <h3 id="made-name">Breaker</h3>
+          <dl>
+            <div><dt>Size</dt><dd id="made-size">3 of 6 memory</dd></div>
+            <div><dt>Work</dt><dd id="made-work">6 ticks per lock</dd></div>
+            <div><dt>Noise</dt><dd><span id="made-noise">+14 trace</span><span class="loud"><b id="made-loud" style="width:44%"></b></span></dd></div>
+            <div><dt>They know</dt><dd><ul class="known" id="made-known"><li>Nothing about you. Yet.</li></ul></dd></div>
+          </dl>
+          <div class="does">
+            <button type="button" id="use">Use it</button>
+            <button type="button" id="sleep" class="quiet">Sleep a day</button>
+          </div>
+          <p class="says" id="made-says" role="status">Use it once or twice. Nobody minds.</p>
+        </div>
+      </form>
+      <noscript><p class="lead">The workbench needs JavaScript. The numbers are in the <a href="guide.html#programs">player’s guide</a>.</p></noscript>
+    </section>
+
+    <section class="wrap block" aria-labelledby="cast-title" style="padding-top:0">
+      <h2 id="cast-title">Who walks the corridors</h2>
+      <p class="lead">Hackers call it ICE. You can see where it goes next, as long as you still remember how that is done.</p>
+      <ul class="cast">
+        <li>
+          <img src="assets/usher.webp" alt="A glowing red wireframe ball inside two rings floats between the servers" width="800" height="600" loading="lazy">
+          <h3>The Usher</h3>
+          <p>walks its round and reports whoever it meets. It hears loud programs from three rooms away and comes to look. More like it arrive as the days go by.</p>
+        </li>
+        <li>
+          <img src="assets/mortician.webp" alt="A tall, narrow red figure with a flat hat stands on the vault" width="800" height="600" loading="lazy">
+          <h3>The Mortician</h3>
+          <p>stays near the vault. It does not report anybody. Put it to sleep, be somewhere else, or wake up tomorrow.</p>
+        </li>
+        <li>
+          <img src="assets/vault.webp" alt="An eight-sided amber vault with a round door. A white crystal in a violet ring floats above it." width="800" height="600" loading="lazy">
+          <h3>The Vault</h3>
+          <p>has two locks and one question. It asks for today’s phrase, and somebody in this building has complained about having to remember it.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="wrap block" id="voices" aria-labelledby="voices-title" style="padding-top:0">
+      <h2 id="voices-title">Two voices in your ear</h2>
+      <p class="lead">Your deck warns you and never knows more than you can see. The clinic is very polite. It says nothing until something gives you away, so silence is good news.</p>
+      <div class="split">
+        <div class="panel">
+          <h3>Your deck</h3>
+          <p>Five speakers, here with the same words: “I watch them, you watch the doors. Careful. Usher is here in two ticks.”</p>
+          <div class="voices">
+            <button type="button" data-voice="heart">Heart<small>female, American</small></button>
+            <button type="button" data-voice="emma">Emma<small>female, British</small></button>
+            <button type="button" data-voice="michael">Michael<small>male, American</small></button>
+            <button type="button" data-voice="george">George<small>male, British</small></button>
+            <button type="button" data-voice="hologram">Hologram<small>machine, not quite in the room</small></button>
+          </div>
+        </div>
+        <div class="panel clinic">
+          <h3>The clinic</h3>
+          <p>Four of its 35 lines. The others you have to earn. It may also have noticed that you are on this page.</p>
+          <div class="voices">
+            <button type="button" data-voice="clinic-1">When a guard has seen you<small>“Good evening. You are not on my list.”</small></button>
+            <button type="button" data-voice="clinic-2">When it happens again<small>“Please stop walking about. You are upsetting the staff.”</small></button>
+            <button type="button" data-voice="clinic-3">When the trace reaches 50<small>“I know which floor you are on.”</small></button>
+            <button type="button" data-voice="clinic-4">When you leave empty-handed<small>“Do come again. Everybody does.”</small></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="flat block" aria-labelledby="flat-title">
+      <div class="wrap">
+        <div>
+          <h2 id="flat-title">Then you die, and it is Tuesday</h2>
+          <p class="lead">The next copy of you wakes up a day later. One of your five memories has to stay behind, and each of them was also a skill. Forget how you learned to listen on the stairs, and you no longer see where the guards go next.</p>
+          <p class="lead">Your programs still lie where you fell. The clinic remembers your tricks, and the city has moved on by a day.</p>
+        </div>
+        <figure class="shot">
+          <a href="assets/desk.webp"><img src="assets/desk.webp" alt="The desk between two runs: files on the left, a letter from Marrow in the middle, the workbench for programs on the right, your memories and the news at the bottom" width="1440" height="900" loading="lazy"></a>
+          <figcaption>The desk: mail, workbench, memories and the news.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="wrap block" id="install" aria-labelledby="install-title">
+      <h2 id="install-title">Jack in</h2>
+      <p class="lead">There is no ready-made app to download yet. You build the game on your own Mac, and everything it needs is in the repository. New here? The start screen has a tutorial, a small practice job with a patient teacher.</p>
+      <div class="columns">
+        <div>
+          <h3>What you need</h3>
+          <ul>
+            <li>a Mac with macOS 27</li>
+            <li>Xcode 27, free from Apple. Open it once after installing.</li>
+            <li>about 250&nbsp;MB of free space, besides Xcode</li>
+          </ul>
+          <p>On an M4&nbsp;Pro, the first build takes half a minute. The script signs the app for your Mac only and sends nothing anywhere.</p>
+          <p style="margin-top:14px">If something goes wrong, see <a href="help.html">Help</a>.</p>
+        </div>
+        <ol class="steps">
+          <li>
+            <h3>Get the code</h3>
+            <div class="code"><pre tabindex="0"><code>git clone https://github.com/HendrikReh/HackerZ.git
+cd HackerZ</code></pre></div>
+          </li>
+          <li>
+            <h3>Build the app</h3>
+            <div class="code"><pre tabindex="0"><code>python3 scripts/bundle.py</code></pre></div>
+          </li>
+          <li>
+            <h3>Move it to your applications and play</h3>
+            <div class="code"><pre tabindex="0"><code>mv dist/HackerZ.app /Applications/
+open /Applications/HackerZ.app</code></pre></div>
+          </li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Hendrik Reh</span>
+      <a href="https://github.com/HendrikReh/HackerZ">Code</a>
+      <a href="guide.html">Player’s guide</a>
+      <a href="help.html">Help</a>
+      <a href="https://github.com/HendrikReh">More projects</a>
+      <span class="legal">Written in Swift with SwiftUI and RealityKit. The models were made in Blender, and the sounds are calculated while you play. The voices were generated with the open speech model <a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro-82M</a> (Apache&nbsp;2.0).</span>
+    </div>
+  </footer>
+
+  <p class="house says" id="house" aria-hidden="true"><span>MERIDIAN</span><q></q></p>
+</body>
+</html>

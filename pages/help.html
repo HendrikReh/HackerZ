@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Help · HackerZ</title>
+  <meta name="description" content="Help for HackerZ: building the game, sound, the saved game, removing it and contact.">
+  <meta name="theme-color" content="#03050a">
+  <link rel="canonical" href="https://hendrikreh.github.io/HackerZ/help.html">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap bar">
+    <a class="brand" href="./" aria-label="HackerZ, home"><img src="assets/wordmark.svg" alt="" width="580" height="100"></a>
+    <nav aria-label="Main menu">
+      <a href="./">Home</a>
+      <a href="guide.html">Guide</a>
+      <a href="help.html" aria-current="page">Help</a>
+      <a href="https://github.com/HendrikReh/HackerZ">GitHub</a>
+    </nav>
+  </header>
+  <main id="main" class="wrap text">
+    <h1>Help</h1>
+    <p class="lead">Questions about building and running HackerZ.</p>
+
+    <h2>The build stops with an error</h2>
+    <p>HackerZ needs macOS&nbsp;27 and the full Xcode&nbsp;27. Apple’s command line tools alone are not enough. Open Xcode once after installing it, so that it can finish its setup.</p>
+    <p>The script finds Xcode in <code>/Applications</code>, or in the <code>Applications</code> folder of the drive that holds the code. If yours is somewhere else, name it first:</p>
+    <pre tabindex="0"><code>export DEVELOPER_DIR="/path/to/Xcode.app/Contents/Developer"</code></pre>
+
+    <h2>Is there a version for Windows, Linux or older Macs?</h2>
+    <p>No. The game is built on frameworks that only macOS&nbsp;27 has.</p>
+
+    <h2>I hear nothing</h2>
+    <p>Look in the <strong>Sound</strong> menu. Sound and voices each have a switch. The game is also silent while another app is in front. And the clinic only speaks when it has noticed you, so its silence is good news.</p>
+
+    <h2>Things move too much for me</h2>
+    <p>Turn on <strong>Reduce Motion</strong> in the accessibility settings of your Mac. The camera then stops swaying and guards change rooms without gliding.</p>
+
+    <h2>Where is my game?</h2>
+    <p>It is saved after every move in <code>~/Library/Application Support/HackerZ/save.json</code>. Next to it, <code>widgets.json</code> remembers your widgets and <code>endings.json</code> the endings you have seen. The tutorial is not saved and starts over when you close the game.</p>
+
+    <h2>How do I start again?</h2>
+    <p>Choose <strong>New Game</strong> on the start screen. It asks before it erases anything.</p>
+
+    <h2>How do I remove the game?</h2>
+    <p>Move HackerZ from your applications to the Trash, and delete the folder <code>~/Library/Application Support/HackerZ</code>.</p>
+
+    <h2>Does it send anything?</h2>
+    <p>No. The game works offline. It has no account, no ads and no tracking.</p>
+
+    <h2>Contact</h2>
+    <p>Something does not work, or you have an idea? Write to <a href="https://github.com/HendrikReh/HackerZ/issues">github.com/HendrikReh/HackerZ/issues</a>. Please say what you did just before it happened, and add the technical info from <strong>About HackerZ</strong>. It has a button to copy it.</p>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Hendrik Reh</span>
+      <a href="./">Home</a>
+      <a href="guide.html">Player’s guide</a>
+      <a href="help.html">Help</a>
+      <a href="https://github.com/HendrikReh/HackerZ">Code</a>
+    </div>
+  </footer>
+</body>
+</html>

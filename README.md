@@ -1,5 +1,7 @@
 # HackerZ
 
+**[Project page](https://hendrikreh.github.io/HackerZ/)** · **[Player’s guide](https://hendrikreh.github.io/HackerZ/guide.html)** · **[Help](https://hendrikreh.github.io/HackerZ/help.html)**
+
 A cyberpunk hacking game for the Mac. You are Z, the last of 26 copies of the same person.
 This is the first prototype: one break-in, **Record 026**, from contract to escape.
 
@@ -59,6 +61,8 @@ The game asks before it closes. Only the tutorial has to start over after that.
 
   Colours come from object names: `edge…` glows in the colour of its state, `spin…` glows and turns, `core…` is dark, `light…` is white.
 - **Difficulty:** the numbers in `Balance` in `Sources/HackerZCore/Program.swift`.
+- **Project page:** the folder `pages`. Every push to `master` that changes it publishes it. The guide and the small workbench in `site.js`
+  repeat numbers from `Balance`, so change them together. Keep it free of solutions.
 
 ## Check
 

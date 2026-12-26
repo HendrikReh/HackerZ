@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Player’s guide · HackerZ</title>
+  <meta name="description" content="How to play HackerZ: your first night, keys, trace, programs, guards, voices and what happens when you die.">
+  <meta name="theme-color" content="#03050a">
+  <link rel="canonical" href="https://hendrikreh.github.io/HackerZ/guide.html">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap bar">
+    <a class="brand" href="./" aria-label="HackerZ, home"><img src="assets/wordmark.svg" alt="" width="580" height="100"></a>
+    <nav aria-label="Main menu">
+      <a href="./">Home</a>
+      <a href="guide.html" aria-current="page">Guide</a>
+      <a href="help.html">Help</a>
+      <a href="https://github.com/HendrikReh/HackerZ">GitHub</a>
+    </nav>
+  </header>
+  <main id="main" class="wrap text">
+    <h1>Player’s guide</h1>
+    <p class="lead">Everything the game tells you anyway, in one place. It does not say how to open the vault. Somebody in the clinic does.</p>
+    <ul class="toc">
+      <li><a href="#first">Your first night</a></li>
+      <li><a href="#keys">Keys</a></li>
+      <li><a href="#trace">Time and trace</a></li>
+      <li><a href="#programs">Programs</a></li>
+      <li><a href="#learning">What they learn</a></li>
+      <li><a href="#ice">Guards</a></li>
+      <li><a href="#files">Files, badges and phrases</a></li>
+      <li><a href="#dying">Dying</a></li>
+      <li><a href="#voices">Voices</a></li>
+      <li><a href="#advice">Advice</a></li>
+    </ul>
+
+    <h2 id="first">Your first night</h2>
+    <ol>
+      <li>Take the <strong>Tutorial</strong> on the start screen. It is a small job of its own with 24 lessons, and every step can be taken back. Your real game waits as it is.</li>
+      <li>Choose <strong>New Game</strong> and read the letters on your desk.</li>
+      <li>At the workbench, pick what a program does, how it hides and how it gets there, then <strong>Build</strong>. Take at least a Leech, or you cannot copy anything.</li>
+      <li>Click <strong>Jack In to Meridian</strong>.</li>
+      <li>Click a lit node to go there. Read what lies around, and leave through an exit before the trace gets too high. Nobody has to steal the record on the first night.</li>
+    </ol>
+    <figure><a href="assets/vault-run.webp"><img src="assets/vault-run.webp" alt="Inside the network. On top the trace at 75 percent, on the left goal, map, next ticks and system, on the right the room you are in, what they know about you and the log, at the bottom your programs and the spoken lines." width="1440" height="900" loading="lazy"></a><figcaption>In the vault with a Lull and a Leech at work. The clinic has noticed.</figcaption></figure>
+
+    <h2 id="keys">Keys</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Input</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td>Click a node, or <kbd>←</kbd> <kbd>→</kbd> and <kbd>↩</kbd></td><td>Go there</td></tr>
+        <tr><td><kbd>1</kbd> to <kbd>9</kbd>, or click its card</td><td>Take a program, then pick a target</td></tr>
+        <tr><td><kbd>X</kbd></td><td>Stop the program you started last</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>Wait one tick</td></tr>
+        <tr><td><kbd>W</kbd></td><td>Wait until something happens</td></tr>
+        <tr><td><kbd>B</kbd></td><td>Read the files at this node, costs time and a little noise</td></tr>
+        <tr><td><kbd>F</kbd></td><td>Read what you already have, costs no time</td></tr>
+        <tr><td><kbd>J</kbd></td><td>Leave, at an exit</td></tr>
+        <tr><td>Drag, scroll or pinch</td><td>Look around. <kbd>C</kbd> goes back to the usual view.</td></tr>
+        <tr><td><kbd>H</kbd></td><td>Hide or show the widgets. Drag one by its heading to move it.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="trace">Time and trace</h2>
+    <p>Time is counted in ticks, and nothing happens between your moves. The trace shows how close they are to finding you.</p>
+    <ul>
+      <li>Every second tick adds 1.</li>
+      <li>Every program that does its work adds its noise.</li>
+      <li>Browsing files adds 2, a wrong phrase 14, and a guard that sees you 18.</li>
+      <li>It never goes down while you are inside.</li>
+    </ul>
+    <p>At 100 comes the <strong>lockdown</strong>. The Mortician starts hunting you. The Street Gate closes after 7 ticks, the Service Hatch after 13.</p>
+
+    <h2 id="programs">Programs</h2>
+    <p>A program takes up the sum of its parts, on your disk and in memory while it runs. You start with 6 memory and one processor core, which all running programs share.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Part</th><th>Size</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><th>Breaker</th><td>3</td><td>Opens a lock. 7 ticks of work, noise 14.</td></tr>
+        <tr><th>Leech</th><td>2</td><td>Copies data. 2 ticks of work, 3 for the record, noise 8. Can wait behind a Breaker.</td></tr>
+        <tr><th>Lull</th><td>2</td><td>Puts guards to sleep, 7 ticks for most of them, 6 for the Mortician, noise 5. While it holds a room, your other programs there make half the noise, and no guard hears them.</td></tr>
+        <tr><th>Bare</th><td>0</td><td>No mask. They learn what the program does twice as quickly.</td></tr>
+        <tr><th>Mirror</th><td>1</td><td>About a third of the noise, but only with a badge that holds and where staff may go. With a bad badge it is louder than no mask at all.</td></tr>
+        <tr><th>Drift</th><td>1</td><td>Less than half the noise, half as much work again. A Lull ends 2 ticks sooner.</td></tr>
+        <tr><th>Direct</th><td>0</td><td>Works from next door and stops if you walk away. A Leech has to be in the room.</td></tr>
+        <tr><th>Planted</th><td>1</td><td>Keeps running when you walk away. A planted Lull waits for guards.</td></tr>
+        <tr><th>Relay</th><td>2</td><td>Reaches one room further, for one tick more work. A Lull ends 1 tick sooner.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Your memories change some of these numbers. As long as you have all five, a Breaker needs one tick less and a Lull holds two ticks longer.</p>
+
+    <h2 id="learning">What they learn</h2>
+    <p>The clinic studies parts, not whole programs. Every use counts, and a bare program counts twice for what it does.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Uses</th><th>What they know</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><th>3</th><td>noted</td><td>Everything with this part is 1.5 times as loud.</td></tr>
+        <tr><th>5</th><td>profiled</td><td>2.25 times as loud</td></tr>
+        <tr><th>7</th><td>blocked</td><td>It stops working.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Overnight they forget two uses of every part. You can sleep a day at the desk to let them, but the city does not stand still, and the clinic hires.</p>
+
+    <h2 id="ice">Guards</h2>
+    <ul>
+      <li><strong>The Usher</strong> and its colleagues walk fixed rounds, one room every two ticks. When one meets you, that costs 18 trace at once. It then spends three ticks reporting you. Use them to disappear.</li>
+      <li>Noise of 9 or more draws every guard within three rooms.</li>
+      <li><strong>The Mortician</strong> stays near the vault. If it reaches you, you are dead.</li>
+    </ul>
+    <p>The arrows and the <strong>Next Ticks</strong> widget show what the guards do in the next three ticks. That is one of your memories, and it can be lost.</p>
+
+    <h2 id="files">Files, badges and phrases</h2>
+    <p>Some rooms have files. Browse them once and you keep them for good, even if you die. Reading costs no time.</p>
+    <p>They are worth it. A badge you have read about can be worn by a Mirror, though not every badge holds. The vault asks for today’s phrase, and tomorrow it asks for another one. If you would rather not read, there is always the Breaker.</p>
+
+    <h2 id="dying">Dying</h2>
+    <p>The next copy of you wakes up one day later. You choose which of your memories stays behind, and the skill goes with it. Your programs lie where you died. Get there and you have them back, together with the memory. Die once more before that, and they are gone.</p>
+    <p>What you have read, you keep. What they have learned, they keep too, minus one night.</p>
+
+    <h2 id="voices">Voices</h2>
+    <p>Your deck tells you what comes close, how the trace stands and where the way out is. It never knows more than you can see. The clinic has a voice of its own and keeps quiet until something gives you away.</p>
+    <p>The <strong>Sound</strong> menu has five speakers for your deck, text without speech, and the off switch for everybody.</p>
+
+    <h2 id="advice">Advice</h2>
+    <ul>
+      <li>Do not try to do it all in one night. Look around first.</li>
+      <li>Put a Lull on a door before the Breaker gets to work.</li>
+      <li>Change your tricks before they are noted, not after.</li>
+      <li>Know your way out before the trace reaches 75. The front closes first.</li>
+      <li>You always forget the Leech.</li>
+    </ul>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Hendrik Reh</span>
+      <a href="./">Home</a>
+      <a href="guide.html">Player’s guide</a>
+      <a href="help.html">Help</a>
+      <a href="https://github.com/HendrikReh/HackerZ">Code</a>
+    </div>
+  </footer>
+</body>
+</html>
