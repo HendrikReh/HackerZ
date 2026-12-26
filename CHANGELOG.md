@@ -2,6 +2,12 @@
 
 What is new in HackerZ, for people who play it. No solutions in here.
 
+## Unreleased
+
+### Fixed
+
+- The game no longer keeps the Mac busy while you work in another app. Its picture stands still then, and goes on when you come back.
+
 ## 0.3.0: Nobody has a map (2026-12-26)
 
 A second story, a room to plan it in, and work that pays. [Release notes and build steps](https://github.com/HendrikReh/HackerZ/releases/tag/v0.3.0)
