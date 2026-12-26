@@ -2,7 +2,9 @@
 
 What is new in HackerZ, for people who play it. No solutions in here.
 
-## Unreleased
+## 0.3.1: Quiet while you are away (2026-12-26)
+
+[Release notes and build steps](https://github.com/HendrikReh/HackerZ/releases/tag/v0.3.1)
 
 ### Fixed
 
