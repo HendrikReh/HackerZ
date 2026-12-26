@@ -50,6 +50,7 @@ const parts = {
   breaker: { size: 3, noise: 14, work: 6, about: 'Opens locks, one after the other. Hard work for the processor.' },
   leech: { size: 2, noise: 8, work: 2, about: 'Copies data. The only way to take anything with you. You always forget the Leech.' },
   lull: { size: 2, noise: 5, work: 0, about: 'Puts guards to sleep, and nobody hears your other programs in that room.' },
+  surveyor: { size: 2, noise: 3, work: 2, about: 'Looks into a place before you go there. Only of use where nobody has a map.' },
   bare: { size: 0, noise: 1, about: 'No mask. Loud, and they learn what it does twice as quickly.' },
   mirror: { size: 1, noise: .35, about: 'Poses as staff. Needs a badge that holds, and staff do not go everywhere.' },
   drift: { size: 1, noise: .45, about: 'Less than half the noise, half as much work again. Lulls end sooner.' },
@@ -63,7 +64,7 @@ const bench = $('bench'), seen = {}, spoken = {};
 const name = word => word[0].toUpperCase() + word.slice(1);
 const level = part => levels.find(([from]) => (seen[part] || 0) >= from);
 const chosen = () => ['payload', 'mask', 'delivery'].map(kind => bench.elements[kind].value);
-const learnable = list => list.filter(part => part !== 'bare' && part !== 'direct');
+const learnable = list => list.filter(part => !['bare', 'direct', 'surveyor'].includes(part));
 
 function show() {
   const [payload, mask, delivery] = chosen(), all = [payload, mask, delivery];
@@ -73,7 +74,7 @@ function show() {
   const slow = mask === 'drift', far = delivery === 'relay';
   $('made-work').textContent = payload === 'lull'
     ? `works at once, for ${9 - (slow ? 2 : 0) - (far ? 1 : 0)} ticks`
-    : `${Math.ceil(parts[payload].work * (slow ? 1.5 : 1) + (far ? 1 : 0))} ticks per ${payload === 'leech' ? 'copy' : 'lock'}`;
+    : `${Math.ceil(parts[payload].work * (slow ? 1.5 : 1) + (far ? 1 : 0))} ticks per ${{ breaker: 'lock', leech: 'copy', surveyor: 'place' }[payload]}`;
   const factor = Math.max(...all.map(part => level(part)[3]));
   const noise = Math.ceil(parts[payload].noise * factor * parts[mask].noise - 1e-9);
   const stopped = factor === Infinity;

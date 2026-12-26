@@ -15,7 +15,7 @@
   <meta property="og:image" content="https://hendrikreh.github.io/HackerZ/assets/social-preview.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="The word HackerZ over a network of glowing wireframe models: gates, servers, red guards and a vault.">
+  <meta property="og:image:alt" content="The word HackerZ next to a network of dark platforms with glowing edges: gates, servers, red guards and a vault.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -29,9 +29,10 @@
     <a class="brand" href="#top" aria-label="HackerZ, start of the page"><img src="assets/wordmark.svg" alt="" width="580" height="100"></a>
     <nav aria-label="Main menu">
       <a href="#night">The clinic</a>
+      <a href="#desk">The desk</a>
       <a href="#programs">Programs</a>
       <a href="#jobs">Jobs</a>
-      <a href="#voices">Voices</a>
+      <a href="#vesper">Vesper Nine</a>
       <a href="guide.html">Guide</a>
       <a href="#install">Install</a>
       <a href="https://github.com/HendrikReh/HackerZ">GitHub</a>
@@ -40,7 +41,7 @@
 
   <main id="main">
     <section class="hero" aria-labelledby="title">
-      <video id="opening" poster="assets/hero.webp" width="1600" height="900" muted loop playsinline preload="metadata" aria-label="The network of the clinic in 3D: glowing wireframe gates, servers and a vault, joined by lines. Red guards move from one to the next.">
+      <video id="opening" poster="assets/hero.webp" width="1600" height="900" muted loop playsinline preload="metadata" aria-label="The network of the clinic in 3D: gates, servers and a vault with glowing edges, on pillars above dark water and joined by bridges. Red guards move from one to the next.">
         <source src="assets/hero.mp4" type="video/mp4">
       </video>
       <div class="wrap">
@@ -86,6 +87,31 @@
       </div>
     </section>
 
+    <section class="wrap block" id="desk" aria-labelledby="desk-title" style="padding-top:0">
+      <h2 id="desk-title">Every night starts at this desk</h2>
+      <p class="lead">Between two runs, you sit here. Click what you want to use, or lean over with the arrow keys. Enter takes you through the large screen and into the network.</p>
+      <figure class="film">
+        <video id="flat" poster="assets/desk.webp" width="1440" height="900" muted loop playsinline preload="none" aria-label="A desk at night, in front of a window with pink neon signs. Three screens, a lamp, an open notebook, a mug, a split keyboard and a computer. Then the view moves into the large screen, and the network of the clinic opens up behind it.">
+          <source src="assets/desk.mp4" type="video/mp4">
+        </video>
+        <figcaption><span>Filmed in the game. Any key skips the flight.</span><button class="quiet" type="button" data-film="flat" hidden>Pause</button></figcaption>
+      </figure>
+      <div class="rules">
+        <div>
+          <h3>On the left, the world</h3>
+          <p>Mail, papers, offers and the City Wire. Read before you go anywhere. Many jobs are solved in the mail.</p>
+        </div>
+        <div>
+          <h3>On the right, your trade</h3>
+          <p>The workbench for your programs, the case book for your questions, and the shop for your money.</p>
+        </div>
+        <div>
+          <h3>Under the lamp, a notebook</h3>
+          <p>It knows what you meant to do tonight. Turn off the lamp, and a day goes by. Overnight, they forget a little of what they know about you.</p>
+        </div>
+      </div>
+    </section>
+
     <section class="wrap block" id="programs" aria-labelledby="programs-title" style="padding-top:0">
       <h2 id="programs-title">You write the programs. They take notes.</h2>
       <p class="lead">A program has three parts: what it does, how it hides and how it gets there. Every use teaches the clinic something. Build one here and use it a few times.</p>
@@ -93,10 +119,11 @@
         <div class="panel">
           <fieldset>
             <legend>What it does</legend>
-            <div class="parts">
+            <div class="parts four">
               <label><input type="radio" name="payload" value="breaker" checked>Breaker<small>size 3</small></label>
               <label><input type="radio" name="payload" value="leech">Leech<small>size 2</small></label>
               <label><input type="radio" name="payload" value="lull">Lull<small>size 2</small></label>
+              <label><input type="radio" name="payload" value="surveyor">Surveyor<small>size 2</small></label>
             </div>
             <p data-about="payload">Opens locks, one after the other. Hard work for the processor.</p>
           </fieldset>
@@ -142,17 +169,17 @@
       <p class="lead">Hackers call it ICE. You can see where it goes next, as long as you still remember how that is done.</p>
       <ul class="cast">
         <li>
-          <img src="assets/usher.webp" alt="A glowing red wireframe ball inside two rings floats between the servers" width="800" height="600" loading="lazy">
+          <img src="assets/usher.webp" alt="A red drum with a white light on top floats between the servers, inside two thin rings" width="800" height="600" loading="lazy">
           <h3>The Usher</h3>
           <p>walks its round and reports whoever it meets. It hears loud programs from three rooms away and comes to look. More like it arrive as the days go by.</p>
         </li>
         <li>
-          <img src="assets/mortician.webp" alt="A tall, narrow red figure with a flat hat stands on the vault" width="800" height="600" loading="lazy">
+          <img src="assets/mortician.webp" alt="A tall, narrow red figure towers over the rooms, with a spike on either side" width="800" height="600" loading="lazy">
           <h3>The Mortician</h3>
           <p>stays near the vault. It does not report anybody. Put it to sleep, be somewhere else, or wake up tomorrow.</p>
         </li>
         <li>
-          <img src="assets/vault.webp" alt="An eight-sided amber vault with a round door. A white crystal in a violet ring floats above it." width="800" height="600" loading="lazy">
+          <img src="assets/vault.webp" alt="An eight-sided vault with amber edges and a round door. A violet crystal floats above it, inside a ring." width="800" height="600" loading="lazy">
           <h3>The Vault</h3>
           <p>has two locks and one question. It asks for today’s phrase, and somebody in this building has complained about having to remember it.</p>
         </li>
@@ -164,17 +191,17 @@
       <p class="lead">Your client says so himself. Three smaller houses pay for the way there, each with a network, guards and a locked door of its own. The first will take anybody. The others only write to somebody with a name.</p>
       <ul class="cast jobs">
         <li>
-          <img src="assets/job-pawnshop.webp" alt="A small network of seven glowing nodes. A narrow red figure stands in the cellar, below the way to the safe." width="800" height="600" loading="lazy">
+          <img src="assets/job-pawnshop.webp" alt="A small network under a red sky, with seven places on pillars. A narrow red figure stands on the way to the safe." width="800" height="600" loading="lazy">
           <h3>The Pawn Ticket<small>250 credits, 10 reputation</small></h3>
           <p>A page from Ottoline’s book, in the old safe at the back of her pawnshop. The Bailiff is in the cellar, for whoever is still in the house after closing.</p>
         </li>
         <li>
-          <img src="assets/job-concord.webp" alt="A network of nine glowing nodes with two red guards in the corridors and a third, narrow one on an amber room at the top" width="800" height="600" loading="lazy">
+          <img src="assets/job-concord.webp" alt="A network under a violet sky, with nine places on pillars. Two red guards walk the corridors, and a tall, narrow one stands on a locked room at the top." width="800" height="600" loading="lazy">
           <h3>The Shopping List<small>450 credits, 20 reputation</small></h3>
           <p>Concord is buying up clinics, and the list says which one is next. An Auditor walks the corridor. The Intern walks everywhere else, because nobody has told it to stop.</p>
         </li>
         <li>
-          <img src="assets/job-grid.webp" alt="A network of nine glowing nodes. The narrow red figure stands on an amber room at the top." width="800" height="600" loading="lazy">
+          <img src="assets/job-grid.webp" alt="A network under an orange sky, with nine places on pillars. Two guards are on their rounds, and a tall, narrow one stands on a locked room at the top." width="800" height="600" loading="lazy">
           <h3>The Switching Plan<small>700 credits, 30 reputation</small></h3>
           <p>Basin Power knows which handle turns off which tower. Here the worst of the guards does not stand about. The Deadman walks all night, and you walk in between.</p>
         </li>
@@ -186,7 +213,7 @@
       <p class="lead">Letters nobody answered, complaints, overtime for people who do not exist: somebody pays for whatever else you carry out. It is yours once you are outside.</p>
       <p class="lead">Spend it at the Chandlery. Osk’s grandmother sold rope to ships, until somebody pulled the plug out of the harbour. Now the shop sells computers.</p>
       <figure class="shot film">
-        <a href="assets/shop.webp"><img src="assets/shop.webp" alt="The shop between the files and the workbench. It sells a bigger disk, a second processor core, more memory and three finished programs. You have 310 credits, and one program is not for sale to you yet." width="1440" height="900" loading="lazy"></a>
+        <a href="assets/shop.webp"><img src="assets/shop.webp" alt="The shop on the right screen of the desk. It sells a bigger disk, a second processor core, more memory and three finished programs. You have 310 credits, and one program is not for sale to you yet." width="1240" height="480" loading="lazy"></a>
         <figcaption>The Chandlery after two good nights at Ottoline’s. 310 credits, and you cannot have everything.</figcaption>
       </figure>
       <div class="rules">
@@ -201,6 +228,32 @@
         <div>
           <h3>Memory</h3>
           <p>More programs at the same time. One keeps the guards asleep, one opens the door, and one is already waiting behind it.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap block" id="vesper" aria-labelledby="vesper-title" style="padding-top:0">
+      <h2 id="vesper-title">Nobody pays you for Vesper Nine</h2>
+      <p class="lead">A crate with the number K-17 was on its way to the clinic and never got there. The carrier, Vesper Nine, confirms that it is a carrier. That is all the paper knows.</p>
+      <p class="lead">There is no contract for this one, and nobody has a map. You draw it yourself, place by place, and it stays yours when you die.</p>
+      <figure class="film">
+        <video id="dark" poster="assets/vesper.webp" width="1440" height="900" muted loop playsinline preload="none" aria-label="A dark network. Only one place is lit, and lines lead to grey splinters. Somebody types commands. A Surveyor goes ahead, and one of the splinters turns into a round tower called Tracking Desk. A red guard passes close by.">
+          <source src="assets/vesper.mp4" type="video/mp4">
+        </video>
+        <figcaption><span>The first minutes in there, by keyboard. The grey splinters are places nobody has looked at yet.</span><button class="quiet" type="button" data-film="dark" hidden>Pause</button></figcaption>
+      </figure>
+      <div class="rules">
+        <div>
+          <h3>You hear them first</h3>
+          <p>A guard in the dark is a noise until it is close. Send a Surveyor ahead, or leave a program behind. Each of them is an eye.</p>
+        </div>
+        <div>
+          <h3>You can type</h3>
+          <p>Press T, and the network takes commands: go, scan, run, take. This works in every house. If your fingers insist on ls or nmap, that is fine too.</p>
+        </div>
+        <div>
+          <h3>You say what happened</h3>
+          <p>What you read becomes facts, and the facts leave gaps. Fill them and tell somebody. Whether you were right turns out the next morning.</p>
         </div>
       </div>
     </section>
@@ -238,25 +291,25 @@
         <div>
           <h2 id="flat-title">Then you die, and it is Tuesday</h2>
           <p class="lead">The next copy of you wakes up a day later. One of your five memories has to stay behind, and each of them was also a skill. Forget how you learned to listen on the stairs, and you no longer see where the guards go next.</p>
-          <p class="lead">Your programs and your loot still lie where you fell. The machine, the money and your name are waiting at home. The clinic has not forgotten you either.</p>
+          <p class="lead">Your programs and your loot still lie where you fell. The machine, the money, your maps and your name are waiting at home. The clinic has not forgotten you either.</p>
         </div>
         <figure class="shot">
-          <a href="assets/desk.webp"><img src="assets/desk.webp" alt="The desk on Tuesday morning. It belongs to Z.02 now. Files on the left, a letter from Marrow in the middle, the workbench on the right. In the list of memories, one is crossed out." width="1440" height="900" loading="lazy"></a>
-          <figcaption>Tuesday morning. You are Z.02 now, and one memory is crossed out.</figcaption>
+          <a href="assets/tuesday.webp"><img src="assets/tuesday.webp" alt="The desk on Tuesday morning. It belongs to Z.02 now. The large screen shows the network of the clinic and says that Z.01 is still lying at Cold Aisle. Four new papers have arrived." width="1440" height="900" loading="lazy"></a>
+          <figcaption>Tuesday morning. You are Z.02 now, and Z.01 is still lying at Cold Aisle.</figcaption>
         </figure>
       </div>
     </section>
 
     <section class="wrap block" id="install" aria-labelledby="install-title">
       <h2 id="install-title">Jack in</h2>
-      <p class="lead">There is no ready-made app to download yet. You build the game on your own Mac, and everything it needs is in the repository. New here? The start screen has a tutorial, a small practice job with a patient teacher.</p>
+      <p class="lead">There is no ready-made app to download yet. You build the game on your own Mac, and everything it needs is in the repository. New here? The start screen has a tutorial, a small practice job with a patient teacher. If the guards hear too much of you after that, there is an easier setting, and you can change it in the middle of a run.</p>
       <div class="columns">
         <div>
           <h3>What you need</h3>
           <ul>
             <li>a Mac with macOS 27</li>
             <li>Xcode 27, free from Apple. Open it once after installing.</li>
-            <li>about 400&nbsp;MB of free space, besides Xcode</li>
+            <li>about 450&nbsp;MB of free space, besides Xcode</li>
           </ul>
           <p>On an M4&nbsp;Pro, the first build takes a good half minute. The script signs the app for your Mac only and sends nothing anywhere.</p>
           <p style="margin-top:14px">If something goes wrong, see <a href="help.html">Help</a>.</p>

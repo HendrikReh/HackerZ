@@ -71,7 +71,8 @@ button:hover { background: rgb(64 224 255 / .2); }
 .lead { margin-top: 18px; font-size: 1.2rem; }
 .lead + .lead { margin-top: 14px; }
 .film { margin-top: 44px; }
-.film video, .shot img { width: 100%; border: 1px solid var(--line); }
+/* The window of the game has round corners at the bottom. */
+.film video, .shot img, .text figure img { width: 100%; border: 1px solid var(--line); border-radius: 0 0 14px 14px; }
 figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 14px; color: var(--dim); font-size: 1rem; }
 .rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 48px; margin-top: 52px; }
 .rules p, .cast p { margin-top: 8px; }
@@ -84,6 +85,7 @@ figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-conten
 fieldset { border: 0; margin: 0 0 22px; padding: 0; }
 legend { padding: 0; margin-bottom: 10px; font: 600 15px/1.4 var(--mono); color: var(--dim); }
 .parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.parts.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .parts label { position: relative; display: grid; justify-items: center; gap: 2px; padding: 12px 6px; border: 1px solid var(--line); background: var(--night); font: 700 16px/1.35 var(--mono); text-align: center; cursor: pointer; }
 .parts small { font-weight: 400; font-size: 14px; color: var(--dim); }
 .parts input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
@@ -193,6 +195,7 @@ kbd { display: inline-block; min-width: 2em; padding: 0 7px; text-align: center;
   .hush { top: 12px; right: 18px; bottom: auto; }
   .panel { padding: 20px 16px; }
   .parts label { font-size: 15px; }
+  .parts.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cast li { display: block; }
   .cast h3 { margin-top: 14px; }
   pre { font-size: 13.5px; padding: 58px 14px 14px; }

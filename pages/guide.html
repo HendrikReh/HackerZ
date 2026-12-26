@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Player’s guide · HackerZ</title>
-  <meta name="description" content="How to play HackerZ: your first night, keys, trace, programs, guards, voices and what happens when you die.">
+  <meta name="description" content="How to play HackerZ: your first night, the desk, keys, trace, programs, guards, networks without a map, settings and what happens when you die.">
   <meta name="theme-color" content="#03050a">
   <link rel="canonical" href="https://hendrikreh.github.io/HackerZ/guide.html">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
@@ -24,10 +24,12 @@
   </header>
   <main id="main" class="wrap text">
     <h1>Player’s guide</h1>
-    <p class="lead">Everything the game tells you anyway, in one place. It does not say how to open the vault. Somebody in the clinic does.</p>
+    <p class="lead">Everything the game tells you anyway, in one place. It does not say how to open the vault. Somebody in the clinic does. It does not say what happened to K-17 either, and nobody at Vesper Nine will admit that something did.</p>
     <ul class="toc">
       <li><a href="#first">Your first night</a></li>
+      <li><a href="#desk">The desk</a></li>
       <li><a href="#keys">Keys</a></li>
+      <li><a href="#terminal">The terminal</a></li>
       <li><a href="#trace">Time and trace</a></li>
       <li><a href="#programs">Programs</a></li>
       <li><a href="#learning">What they learn</a></li>
@@ -35,23 +37,42 @@
       <li><a href="#jobs">Jobs and money</a></li>
       <li><a href="#shop">The shop</a></li>
       <li><a href="#files">Files, badges and phrases</a></li>
+      <li><a href="#dark">In the dark</a></li>
+      <li><a href="#case">The case book</a></li>
       <li><a href="#dying">Dying</a></li>
       <li><a href="#voices">Voices</a></li>
+      <li><a href="#settings">Settings</a></li>
       <li><a href="#advice">Advice</a></li>
     </ul>
 
     <h2 id="first">Your first night</h2>
     <ol>
       <li>Take the <strong>Tutorial</strong> on the start screen. It is a small job of its own with 24 lessons, and every step can be taken back. Your real game waits as it is.</li>
-      <li>Choose <strong>New Game</strong> and read the letters on your desk.</li>
-      <li>Open <strong>Jobs</strong> and go for <strong>The Pawn Ticket</strong>. The clinic is open from the start too, but nobody should start with the clinic.</li>
-      <li>At the workbench, pick what a program does, how it hides and how it gets there, then <strong>Build</strong>. Take at least a Leech, or you cannot copy anything.</li>
-      <li>Click <strong>Jack In to Ottoline’s</strong>.</li>
+      <li>Choose <strong>New Game</strong> and click the left screen on your desk. Your mail is there. Read it.</li>
+      <li>Open <strong>Jobs</strong> on the same screen and choose <strong>Go There</strong> next to <strong>The Pawn Ticket</strong>. The clinic is open from the start too, but nobody should start with the clinic.</li>
+      <li>On the right screen is the workbench. Pick what a program does, how it hides and how it gets there, then <strong>Build</strong>. Take at least a Leech, or you cannot copy anything.</li>
+      <li>Press <kbd>Esc</kbd> to sit back. The large screen now shows Ottoline’s. Click <strong>Enter</strong> on it.</li>
       <li>Click a lit node to go there. Read what lies around, and leave through an exit before the trace gets too high. Nobody has to bring everything home on the first night.</li>
     </ol>
-    <figure><a href="assets/vault-run.webp"><img src="assets/vault-run.webp" alt="Inside the network of the clinic. On top the trace at 75 percent and the haul, on the left goal, map, next ticks and system, on the right the room you are in, what they know about you and the log, at the bottom your programs and the spoken lines." width="1440" height="900" loading="lazy"></a><figcaption>In the vault of the clinic with a Lull and a Leech at work. The clinic has noticed.</figcaption></figure>
+    <figure><a href="assets/vault-run.webp"><img src="assets/vault-run.webp" alt="Inside the network of the clinic. On top the trace at 49 percent and the haul, on the left goal, map, next ticks and system, on the right the room you are in, what they know about you and the terminal, at the bottom your programs." width="1440" height="900" loading="lazy"></a><figcaption>At the door of the vault. The Mortician sleeps for three more ticks, and they know this Breaker too well by now.</figcaption></figure>
+
+    <h2 id="desk">The desk</h2>
+    <p>Between two runs you sit at your desk. Click what you want to use.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>On the desk</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><th>Left screen</th><td>Mail and papers, jobs, the news</td></tr>
+        <tr><th>Right screen</th><td>The workbench, the case book, the shop</td></tr>
+        <tr><th>Large screen</th><td>Where the next run goes. <strong>Enter</strong> takes you there.</td></tr>
+        <tr><th>Notebook</th><td>What to do next, and what you have found out. From the second day on, it opens the case book.</td></tr>
+        <tr><th>Deck</th><td>How much processor, memory and disk you have. Click it to go to the shop.</td></tr>
+        <tr><th>Lamp</th><td>Sleep a day</td></tr>
+      </tbody>
+    </table></div>
+    <figure><a href="assets/desk.webp"><img src="assets/desk.webp" alt="The desk at night. On the left screen the City Wire and a letter, on the large one in the middle the network of the clinic, on the right one three programs. In front of them the open notebook, a mug, a split keyboard and the deck, with a lamp above." width="1440" height="900" loading="lazy"></a><figcaption>Day 3. The line at the bottom says what would be sensible now. You do not have to listen.</figcaption></figure>
 
     <h2 id="keys">Keys</h2>
+    <p>At the desk, <kbd>←</kbd> and <kbd>→</kbd> lean over to the other screens, <kbd>Esc</kbd> sits back, and <kbd>⌘</kbd> <kbd>↩</kbd> goes into the network from anywhere. Any key skips the flight. Inside the network there are more:</p>
     <div class="scroll"><table>
       <thead><tr><th>Input</th><th>What it does</th></tr></thead>
       <tbody>
@@ -63,10 +84,29 @@
         <tr><td><kbd>B</kbd></td><td>Read the files at this node, costs time and a little noise</td></tr>
         <tr><td><kbd>F</kbd></td><td>Read what you already have, costs no time</td></tr>
         <tr><td><kbd>J</kbd></td><td>Leave, at an exit</td></tr>
+        <tr><td><kbd>T</kbd></td><td>Type commands. <kbd>Esc</kbd> stops typing.</td></tr>
         <tr><td>Drag, scroll or pinch</td><td>Look around. <kbd>C</kbd> goes back to the usual view.</td></tr>
         <tr><td><kbd>H</kbd></td><td>Hide or show the widgets. Drag one by its heading to move it.</td></tr>
       </tbody>
     </table></div>
+
+    <h2 id="terminal">The terminal</h2>
+    <p>Everything inside a network can be typed too. Press <kbd>T</kbd> and start with one of these:</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><th>go mailroom</th><td>Walks there, by the way you know</td></tr>
+        <tr><th>scan f0</th><td>Sends a Surveyor. Places without a name have an address.</td></tr>
+        <tr><th>run leech here</th><td>Starts a program, by name or by number</td></tr>
+        <tr><th>take</th><td>Starts a Leech right where you are</td></tr>
+        <tr><th>read</th><td>Reads the files here</td></tr>
+        <tr><th>say …</th><td>Answers a door that asks for a phrase</td></tr>
+        <tr><th>stop lull</th><td>Stops a program</td></tr>
+        <tr><th>wait 5</th><td>Waits five ticks. <code>wait</code> alone is one tick, and <code>wait on</code> lasts until something happens.</td></tr>
+        <tr><th>out</th><td>Leaves, where there is an exit</td></tr>
+      </tbody>
+    </table></div>
+    <p><code>look</code>, <code>map</code>, <code>who</code>, <code>ps</code>, <code>deck</code>, <code>files</code> and <code>case</code> only tell you something and cost no time. <code>help go</code> explains a command, Tab completes a word, and <kbd>↑</kbd> brings back the last one. The beginning of a name is enough, and many habits from other terminals work: <code>cd</code>, <code>ls</code>, <code>cat</code>, <code>nmap</code>, <code>kill</code>.</p>
 
     <h2 id="trace">Time and trace</h2>
     <p>Time is counted in ticks, and nothing happens between your moves. The trace shows how close they are to finding you.</p>
@@ -76,6 +116,7 @@
       <li>Browsing files adds 2, a wrong phrase 14, and a guard that sees you 18.</li>
       <li>It never goes down while you are inside.</li>
     </ul>
+    <p>These are the numbers of the <strong>Normal</strong> difficulty. The <a href="#settings">other two</a> change them a little.</p>
     <p>At 100 comes the <strong>lockdown</strong>. The deadliest guard in the house starts hunting you, and the exits close. The way you came in closes first, in the clinic after 7 ticks. The other one takes 13.</p>
 
     <h2 id="programs">Programs</h2>
@@ -86,18 +127,19 @@
         <tr><th>Breaker</th><td>3</td><td>Opens a lock. 7 ticks of work, noise 14.</td></tr>
         <tr><th>Leech</th><td>2</td><td>Copies data. 2 ticks of work, 3 for the record and for anything that sells, noise 8. Can wait behind a Breaker.</td></tr>
         <tr><th>Lull</th><td>2</td><td>Puts guards to sleep, 7 ticks for most of them, 6 for the Mortician, noise 5. While it holds a room, your other programs there make half the noise, and no guard hears them.</td></tr>
+        <tr><th>Surveyor</th><td>2</td><td>Looks into a place before you go there. 2 ticks of work, noise 3. Only of use <a href="#dark">where nobody has a map</a>.</td></tr>
         <tr><th>Bare</th><td>0</td><td>No mask. They learn what the program does twice as quickly.</td></tr>
         <tr><th>Mirror</th><td>1</td><td>About a third of the noise, but only with a badge that holds and where staff may go. With a bad badge it is louder than no mask at all.</td></tr>
         <tr><th>Drift</th><td>1</td><td>Less than half the noise, half as much work again. A Lull ends 2 ticks sooner.</td></tr>
         <tr><th>Direct</th><td>0</td><td>Works from next door and stops if you walk away. A Leech has to be in the room.</td></tr>
-        <tr><th>Planted</th><td>1</td><td>Keeps running when you walk away. A planted Lull waits for guards.</td></tr>
+        <tr><th>Planted</th><td>1</td><td>Keeps running when you walk away. A planted Lull waits for guards, and a planted Surveyor stays and watches.</td></tr>
         <tr><th>Relay</th><td>2</td><td>Reaches one room further, for one tick more work. A Lull ends 1 tick sooner.</td></tr>
       </tbody>
     </table></div>
     <p>Your memories change some of these numbers. As long as you have all five, a Breaker needs one tick less and a Lull holds two ticks longer.</p>
 
     <h2 id="learning">What they learn</h2>
-    <p>They study parts, not whole programs. Every use counts, and a bare program counts twice for what it does. And they talk to each other: what one house has seen, all the others know.</p>
+    <p>They study parts, not whole programs. Every use counts, and a bare program counts twice for what it does. Only a Surveyor teaches them nothing, because it just listens. And they talk to each other: what one house has seen, all the others know.</p>
     <div class="scroll"><table>
       <thead><tr><th>Uses</th><th>What they know</th><th>What it means</th></tr></thead>
       <tbody>
@@ -106,7 +148,7 @@
         <tr><th>7</th><td>blocked</td><td>It stops working.</td></tr>
       </tbody>
     </table></div>
-    <p>Overnight they forget two uses of every part. You can sleep a day at the desk to let them, but the city does not stand still, and the clinic hires.</p>
+    <p>Overnight they forget two uses of every part. You can turn off the lamp and sleep a day to let them, but the city does not stand still, and the clinic hires.</p>
 
     <h2 id="ice">Guards</h2>
     <ul>
@@ -114,10 +156,10 @@
       <li>Noise of 9 or more draws every guard within three rooms.</li>
       <li><strong>The Mortician</strong> stays near the vault. If it reaches you, you are dead. There is one of its kind in every house.</li>
     </ul>
-    <p>The arrows and the <strong>Next Ticks</strong> widget show what the guards do in the next three ticks. That is one of your memories, and it can be lost.</p>
+    <p>The arrows and the <strong>Next Ticks</strong> widget show what the guards do in the next three ticks. That is one of your memories, and it can be lost. In a network without a map you see <a href="#dark">much less</a>.</p>
 
     <h2 id="jobs">Jobs and money</h2>
-    <p>The clinic is what your client really wants, and the story ends with it. Three smaller jobs pay for the way there. Each has a house and a network of its own.</p>
+    <p>The clinic is what your client really wants, and the story ends with it. Three smaller jobs pay for the way there. Each has a house and a network of its own. For Vesper Nine there is <a href="#dark">no contract at all</a>.</p>
     <div class="scroll"><table>
       <thead><tr><th>Job</th><th>House</th><th>Credits</th><th>Reputation</th><th>Who gets it</th></tr></thead>
       <tbody>
@@ -135,7 +177,7 @@
     <figure><a href="assets/haul.webp"><img src="assets/haul.webp" alt="In the Meter Hall of Basin Power. The haul in the top bar is worth 280 credits, the trace is at 36 percent, and the Next Ticks widget says that the Deadman wakes up in three ticks and gets you." width="1440" height="900" loading="lazy"></a><figcaption>280 credits in the bag, and the Deadman wakes up in three ticks. Time to go.</figcaption></figure>
 
     <h2 id="shop">The shop</h2>
-    <p>The Chandlery is open whenever you are at your desk. Better goods take a name as well as money.</p>
+    <p>The Chandlery is on the right screen, and it is open whenever you are at your desk. Better goods take a name as well as money.</p>
     <div class="scroll"><table>
       <thead><tr><th>Hardware</th><th>You start with</th><th>First step</th><th>From 10 reputation</th><th>From 30 reputation</th></tr></thead>
       <tbody>
@@ -159,13 +201,44 @@
     <p>Some rooms have files. Browse them once and you keep them for good, even if you die. Reading costs no time.</p>
     <p>They are worth it. A badge you have read about can be worn by a Mirror, though not every badge holds. Every house has one door that asks for a phrase, and the answer is somewhere in the files. If you would rather not read, there is always the Breaker.</p>
 
+    <h2 id="dark">In the dark</h2>
+    <p>From the second day on, <strong>Jobs</strong> also has a question that nobody pays you to answer: What happened to K-17? The trail leads to Vesper Nine, the carrier, and nobody has a map of its network.</p>
+    <ul>
+      <li>You see only the places you have been to, and the lines that lead on from there. At the end of such a line is a <strong>loose end</strong> with an address.</li>
+      <li>A <strong>Surveyor</strong> looks into a loose end before you go. It draws the place and its lines, and shows whether something is locked. A planted one stays there and watches. That takes memory, but no processor.</li>
+      <li>Some papers mention other places. Then you know their names, but not the way.</li>
+      <li>A guard nearby is only <strong>something</strong> that you hear, until it is close. A running program sees every guard that comes to its room. If you remember how you learned to listen on the stairs, you hear them from further away and know who it is.</li>
+      <li>What you have drawn stays on your map, even if you die.</li>
+    </ul>
+    <figure><a href="assets/vesper.webp"><img src="assets/vesper.webp" alt="At the Tracking Desk of Vesper Nine. Behind you is the Public Quay, ahead of you are grey splinters in dashed circles, and a red guard called Stevedore is on its way to the next unknown place. The map on the left shows two places and two loose ends." width="1440" height="900" loading="lazy"></a><figcaption>Two places, two loose ends, and a guard who knows the way better than you do.</figcaption></figure>
+
+    <h2 id="case">The case book</h2>
+    <p>What you read about K-17 ends up in the case book, sorted into facts. Next to them is a statement with gaps: who moved the crate, where it is now, and for whom all of it was done. You can only fill a gap with something you have read about.</p>
+    <p>The people who want to hear the answer write to you. You can tell each of them once. Whether you were right, and what it was worth to them, turns out the next morning. You may also tell somebody something that is not true. The game does not stop you.</p>
+
     <h2 id="dying">Dying</h2>
     <p>The next copy of you wakes up one day later. You choose which of your memories stays behind, and the skill goes with it. Your programs and your haul lie where you died, in that house. Get there and you have them back, together with the memory. Die once more before that, and programs and memory are gone. The goods are back where they came from.</p>
-    <p>Your hardware, your credits, your reputation and what you have read stay with you. What they have learned, they keep too, minus one night.</p>
+    <p>Your hardware, your credits, your reputation, your maps and what you have read stay with you. What they have learned, they keep too, minus one night.</p>
 
     <h2 id="voices">Voices</h2>
     <p>Your deck tells you what comes close, how the trace stands and where the way out is. It never knows more than you can see. The clinic has a voice of its own and keeps quiet until something gives you away.</p>
-    <p>The <strong>Sound</strong> menu has five speakers for your deck, text without speech, and the off switch for everybody.</p>
+    <p>There are five speakers for your deck. It can also just write, or keep quiet altogether.</p>
+
+    <h2 id="settings">Settings</h2>
+    <p>Choose <strong>Settings</strong> from the HackerZ menu, press <kbd>⌘</kbd> <kbd>,</kbd> or click the gear. Everything applies at once, also in the middle of a run.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Difficulty</th><th>Noise</th><th>Trace +1</th></tr></thead>
+      <tbody>
+        <tr><th>Easy</th><td>three tenths less</td><td>every third tick</td></tr>
+        <tr><th>Normal</th><td>as in this guide</td><td>every second tick</td></tr>
+        <tr><th>Hard</th><td>a quarter more</td><td>every second tick</td></tr>
+      </tbody>
+    </table></div>
+    <p>The guards, the papers and the money are the same everywhere, and so is every way in. The tutorial always plays on Normal.</p>
+    <ul>
+      <li><strong>Sound:</strong> everything on or off, one volume for the effects and one for the voices, and who speaks for your deck.</li>
+      <li><strong>Display:</strong> the size of the window, from a 14-inch MacBook Pro to a 38-inch ultrawide, or the full screen. You can also pull at the edge of the window.</li>
+    </ul>
 
     <h2 id="advice">Advice</h2>
     <ul>
@@ -174,6 +247,7 @@
       <li>Change your tricks before they are noted, not after.</li>
       <li>Know your way out before the trace reaches 75. The front closes first.</li>
       <li>A second core or more memory? Look at what you waited for last night.</li>
+      <li>In the dark, know where the next exit is before you look for the next question.</li>
       <li>You always forget the Leech.</li>
     </ul>
   </main>
