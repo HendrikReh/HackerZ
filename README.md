@@ -83,3 +83,14 @@ quiet play must win, loud play must win narrowly, the same trick twice must fail
 | `HackerZContent` | Record 026, the tutorial and the scripted players |
 | `HackerZ` | the app: desk, matrix, story, sound |
 | `hackerz-sim` | the balance check |
+
+## Licence
+
+© 2026 Hendrik Reh. The source is public, and the game is free for noncommercial use under the
+[PolyForm Noncommercial License 1.0.0](LICENSE.md). You may play it, read it, change it and share it, with or without your
+changes, as long as nobody makes money with it. Pass the licence and its "Required Notice" line on with every copy. This
+covers everything in this repository: code, models, pictures, sounds, voices and texts.
+
+The voices were generated with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), which has its own licence, Apache 2.0,
+and is not part of this repository. The folders `.agents`, `.beads`, `.claude` and `.codex` and the Beads section of `AGENTS.md`
+come from the issue tracker [Beads](https://github.com/gastownhall/beads) and are under its MIT licence.
