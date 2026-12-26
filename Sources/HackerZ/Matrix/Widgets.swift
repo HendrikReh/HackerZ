@@ -7,14 +7,22 @@ struct GoalWidget: View {
 
     var body: some View {
         let hasRecord = session.state.run?.hasRecord == true
-        WidgetFrame(widget: .goal, board: session.widgets, accent: Theme.violet) {
+        WidgetFrame(widget: .goal, board: session.widgets, title: session.scenario.inquiry.map { "Case \($0.title)" }, accent: Theme.violet) {
             VStack(alignment: .leading, spacing: 4) {
-                step("Copy \(session.scenario.prizeName)", isDone: hasRecord || session.game.isDone(session.scenario))
+                if let inquiry = session.scenario.inquiry {
+                    Text(inquiry.question).font(Theme.small).fixedSize(horizontal: false, vertical: true)
+                    let facts = session.game.facts(of: session.scenario).count, papers = session.game.documents(at: session.state.run?.position ?? "").count
+                    Text("\(facts) \(facts == 1 ? "fact" : "facts") so far" + (papers > 0 ? ", more right here" : "")).font(Theme.small).foregroundStyle(papers > 0 ? Theme.green : Theme.dim)
+                        .help("Type \"case\" in the terminal, or open the case book at your desk.")
+                } else {
+                    step("Copy \(session.scenario.prizeName)", isDone: hasRecord || session.game.isDone(session.scenario))
+                }
                 ForEach(session.game.knownLoot) { loot in
                     Label("\(session.name(loot.node)): \(loot.worth.inCredits)", systemImage: "bag").font(Theme.small).foregroundStyle(Theme.amber)
                         .help("\(loot.name.prefix(1).uppercased() + loot.name.dropFirst()). Not needed, but somebody would pay for it.")
                 }
-                step("Leave through an exit", isDone: false)
+                if session.scenario.inquiry == nil { step("Leave through an exit", isDone: false) }
+                else if hasRecord { step("Get \(session.scenario.prizeName) out", isDone: false) }
                 if let echo = session.game.echo {
                     let haul = session.game.worth(echo.haul.loot)
                     Label("\(Session.label(echo.version)) lies at \(session.name(echo.node))", systemImage: "figure.fall")
@@ -37,22 +45,28 @@ struct MapWidget: View {
     let session: Session
 
     var body: some View {
-        WidgetFrame(widget: .map, board: session.widgets) {
+        WidgetFrame(widget: .map, board: session.widgets, title: session.game.isDark ? "Your map" : nil) {
             // Moves with the ICE in the big view.
             let ice = session.scene.icePositions
             Canvas { context, size in draw(in: &context, size, ice) }
                 .frame(height: 118)
                 .accessibilityHidden(true)
+            if session.game.isDark {
+                let drawn = session.scenario.nodes.count { session.game.insight($0.id) == .surveyed }, open = session.game.looseEnds(in: session.scenario).count
+                // How much there is altogether is nothing one could know.
+                Text("\(drawn) \(drawn == 1 ? "place" : "places"), \(open) loose \(open == 1 ? "end" : "ends")").font(Theme.small).foregroundStyle(Theme.dim)
+            }
         }
     }
 
     private func draw(in context: inout GraphicsContext, _ size: CGSize, _ icePositions: [String: SIMD3<Float>]) {
         guard let run = session.state.run else { return }
-        let nodes = session.scenario.nodes.map { (id: $0.id, place: session.scene.position($0.id)) }
+        let nodes = session.scenario.nodes.filter { session.game.insight($0.id) > .none }.map { (id: $0.id, place: session.scene.position($0.id)) }
         guard let left = nodes.map(\.place.x).min(), let right = nodes.map(\.place.x).max(),
               let back = nodes.map(\.place.z).min(), let front = nodes.map(\.place.z).max() else { return }
         let margin: CGFloat = 9
-        let scale = min((size.width - margin * 2) / CGFloat(right - left), (size.height - margin * 2) / CGFloat(front - back))
+        // Never larger than this, or two rooms would fill the map.
+        let scale = min(13, (size.width - margin * 2) / max(0.1, CGFloat(right - left)), (size.height - margin * 2) / max(0.1, CGFloat(front - back)))
         func spot(_ p: SIMD3<Float>) -> CGPoint {
             CGPoint(x: size.width / 2 + CGFloat(p.x - (left + right) / 2) * scale, y: size.height / 2 + CGFloat(p.z - (back + front) / 2) * scale)
         }
@@ -60,7 +74,7 @@ struct MapWidget: View {
             CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
         }
 
-        for edge in session.scenario.edges {
+        for edge in session.scenario.edges where session.game.isKnown(edge) {
             var line = Path()
             line.move(to: spot(session.scene.position(edge.a)))
             line.addLine(to: spot(session.scene.position(edge.b)))
@@ -68,7 +82,11 @@ struct MapWidget: View {
         }
         for node in nodes {
             let center = spot(node.place), color = MatrixScene.color(of: node.id, in: session.game)
-            context.fill(Path(square(center, 3.5)), with: .color(color.opacity(run.visited.contains(node.id) ? 1 : 0.6)))
+            if session.game.insight(node.id) == .surveyed {
+                context.fill(Path(square(center, 3.5)), with: .color(color.opacity(run.visited.contains(node.id) ? 1 : 0.6)))
+            } else {
+                context.stroke(Path(square(center, 3)), with: .color(color.opacity(0.8)), lineWidth: 1)
+            }
             if session.focus == node.id { context.stroke(Path(square(center, 6.5)), with: .color(.white), lineWidth: 1.5) }
         }
         for loot in session.game.knownLoot {
@@ -82,7 +100,11 @@ struct MapWidget: View {
             let center = spot(session.scene.position(item.node))
             context.fill(Path(ellipseIn: square(CGPoint(x: center.x + 7, y: center.y - 4 + CGFloat(index) * 5), 2)), with: .color(item.program.payload.color))
         }
-        for ice in run.ice {
+        for ice in run.ice where session.game.sense(ice) == .heard {
+            guard let bearing = session.game.bearing(of: ice) else { continue }
+            context.stroke(Path(ellipseIn: square(spot(session.scene.position(bearing.node)), bearing.isBeyond ? 10 : 6.5)), with: .color(Theme.amber), style: StrokeStyle(lineWidth: 1.5, dash: [2, 2.5]))
+        }
+        for ice in run.ice where session.game.sense(ice) == .seen {
             let center = spot(icePositions[ice.id] ?? session.scene.position(ice.position))
             let r: CGFloat = ice.kind == .black ? 6.5 : 5
             var diamond = Path()
@@ -146,6 +168,7 @@ struct NextWidget: View {
         switch event {
         case .lockWeakened(let node, let left): ("\(session.name(node)): \(left) \(left == 1 ? "lock" : "locks") left", Theme.amber)
         case .unlocked(let node): ("\(session.name(node)) opens", Theme.green)
+        case .surveyed(let node): ("You know \(session.name(node))", Theme.blue)
         case .recordTaken: ("\(session.prizeAtStart) is copied", Theme.violet)
         case .fired(_, let node): session.game.holdsRecord(node) ? nil : ("Files copied at \(session.name(node))", Theme.green)
         case .fizzled(let program, _): ("\(program.name) has nothing to do", Theme.amber)
@@ -257,6 +280,7 @@ struct SystemWidget: View {
         switch item.stage {
         case .waiting: item.program.payload == .leech ? "waits for the lock" : "waits for ICE"
         case .holding: "keeps it quiet"
+        case .watching: "watches"
         case .working: session.state.run?.isQuiet(item.node) == true ? "not heard" : nil
         }
     }

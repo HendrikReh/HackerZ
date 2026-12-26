@@ -5,6 +5,7 @@ import HackerZCore
 // Plays the contract many times and reports whether each way of playing does what it should.
 let scenario = try Contract.record026()
 let jobs = try Contract.jobs(memories: scenario.memories)
+let leads = try Contract.leads(memories: scenario.memories)
 let seeds = UInt64(CommandLine.arguments.dropFirst().first ?? "") ?? 12
 var failures = 0
 
@@ -70,17 +71,18 @@ if let at = CommandLine.arguments.firstIndex(of: "--voice"), let route = Command
 
 /// A game in which the jobs before this one are done.
 @MainActor func prepared(for job: Scenario, seed: UInt64) -> Game {
-    var player = Player(Game(scenario, jobs: jobs, seed: seed))
+    var player = Player(Game(scenario, jobs: jobs + leads, seed: seed))
     for before in jobs.prefix(while: { $0.id != job.id }) { _ = player.work(on: before) }
     return player.game
 }
 
 /// Everything that sells can be fetched on a night of its own. Not all of it at once: the ICE learns.
 @MainActor func checkLoot(only wanted: String? = nil) {
-    for job in [scenario] + jobs {
+    for job in [scenario] + jobs + leads {
         for loot in job.loot where wanted == nil || loot.id == wanted {
             let games = (1...min(seeds, 4)).map { seed in
                 var player = Player(prepared(for: job.terms == nil ? jobs[0] : job, seed: seed))
+                while !player.game.isOffered(job) { player.perform(.sleep) }
                 return (won: player.fetch(loot, from: job), player: player)
             }
             report("loot: \(loot.id)", games.allSatisfy(\.won), "\(games.count(where: \.won)) of \(games.count) at \(job.node(loot.node)?.name ?? ""), \(loot.worth) credits, \(spread(games.filter(\.won).map { finalTrace($0.player) }))\(games.contains { !$0.won && $0.player.gaveUp } ? ", gave up searching" : "")")
@@ -91,6 +93,125 @@ if let at = CommandLine.arguments.firstIndex(of: "--voice"), let route = Command
 // A single piece, while you move things around: hackerz-sim --loot premiums
 if let at = CommandLine.arguments.firstIndex(of: "--loot") {
     checkLoot(only: CommandLine.arguments.dropFirst(at + 1).first)
+    exit(failures == 0 ? 0 : 1)
+}
+
+/// What nobody pays for can be found out on the first machine, in a few nights, and then somebody does pay.
+@MainActor func checkLeads() {
+    for lead in leads {
+        let games = (1...min(seeds, 6)).map { seed in
+            var player = Player(Game(scenario, jobs: jobs + leads, seed: seed))
+            return (seed: seed, nights: player.solve(lead), player: player)
+        }
+        let nights = games.compactMap(\.nights)
+        report("lead: \(lead.id)", nights.count == games.count && nights.allSatisfy((4...10).contains),
+               "\(nights.count) of \(games.count) found out, in \(nights.map(String.init).joined(separator: ", ")) nights, wanted 4-10")
+        for game in games where game.nights == nil {
+            print("      seed \(game.seed): \(game.player.gaveUp ? "gave up searching" : "no way") on day \(game.player.game.state.day) at \(game.player.game.state.run?.position ?? "the desk"), trace \(game.player.trace)")
+        }
+        let paid = games.map { $0.player.game.state.career.credits }
+        report("lead: \(lead.id) pays", games.allSatisfy { $0.player.game.isDone(lead) } && paid.allSatisfy { $0 >= 400 }, "\(paid.min() ?? 0)-\(paid.max() ?? 0) credits, \(games.map { $0.player.game.state.career.reputation }.min() ?? 0) reputation or more")
+        if CommandLine.arguments.contains("--show"), let first = games.first {
+            var game = first.player.start
+            for action in first.player.actions {
+                let before = game
+                let events = game.apply(action)
+                let place = before.state.run.map { "day \(before.state.day), tick \($0.tick), \($0.trace)%" } ?? "day \(before.state.day)"
+                print("      " + place.padding(toLength: 24, withPad: " ", startingAt: 0) + (Shell.command(for: action, in: before) ?? "\(action)"), events.contains { if case .found = $0 { true } else { false } } ? "*" : "")
+            }
+        }
+    }
+}
+/// A whole career: every job, every lead and all the loot, then the clinic. It pays for some of the shop, but never for all of it.
+@MainActor func checkCareer() {
+    var player = Player(Game(scenario, jobs: jobs + leads, seed: 1)), bought: [String] = []
+    @MainActor func shop() {
+        while let next = Ware.hardware.compactMap({ ware in player.game.offer(ware).map { (ware, $0) } })
+            .filter({ player.game.objection(to: .buy($0.0)) == nil }).min(by: { $0.1.price < $1.1.price }) {
+            player.perform(.buy(next.0))
+            bought.append("\(next.0) \(next.1.to)")
+        }
+    }
+    var isFine = true
+    @MainActor func must(_ what: String, _ ok: Bool) {
+        if !ok { print("      \(what): \(player.gaveUp ? "gave up searching" : "no way") on day \(player.game.state.day)") }
+        isFine = isFine && ok
+    }
+    for job in jobs {
+        must(job.id, player.work(on: job))
+        let career = player.game.state.career
+        print("      after \(job.title): day \(player.game.state.day), \(career.credits) credits, \(career.reputation) reputation, \(career.rank)")
+        shop()
+        for loot in job.loot { must(loot.id, player.fetch(loot, from: job)) }
+        shop()
+        print("      after its loot: day \(player.game.state.day), bought \(bought.joined(separator: ", "))")
+    }
+    for lead in leads {
+        must(lead.id, player.solve(lead) != nil)
+        for loot in lead.loot { must(loot.id, player.fetch(loot, from: lead)) }
+        shop()
+        print("      after \(lead.title): day \(player.game.state.day), \(player.game.state.career.credits) credits, bought \(bought.count)")
+    }
+    for loot in scenario.loot { must(loot.id, player.fetch(loot, from: scenario)) }
+    shop()
+    let left = Ware.hardware.count { player.game.offer($0) != nil }
+    player.perform(.choose(nil))
+    must("the files", player.scout())
+    // It takes the record without a thought for the way back, so on some nights it is cornered. Then it takes another night.
+    var waited = 0, attempt = player
+    while !attempt.stealQuietly(), waited < 3 {
+        player.perform(.sleep)
+        (waited, attempt) = (waited + 1, player)
+    }
+    player = attempt
+    must("the record", player.game.state.phase == .verdict)
+    report("career", isFine && left > 0, "bought \(bought.count) upgrades, \(player.game.state.career.credits) credits left, out with the record on day \(player.game.state.day), after \(waited) bad nights, \(spread([finalTrace(player)]))")
+    print("      " + bought.joined(separator: ", "))
+}
+/// Easy forgives brute force, on hard it takes luck, even for somebody who never wastes a move. Whoever reads first gets through on both, everywhere.
+@MainActor func checkDifficulty() {
+    for level in Difficulty.allCases where level != .normal {
+        let some = 1...min(seeds, 4)
+        for route in [Route.quiet, .loud] {
+            let games = some.map { route.play(scenario, seed: $0, level) }, wins = games.filter(\.won), traces = wins.map { finalTrace($0.player) }
+            let isFine = route == .quiet ? wins.count == games.count && traces.allSatisfy { $0 < 80 } : level == .easy ? wins.count == games.count : wins.count * 2 < games.count
+            report("\(level): \(route.rawValue)", isFine, "\(wins.count) of \(games.count), \(spread(traces))")
+        }
+        for job in jobs {
+            let games = some.map { seed in
+                var player = Player(prepared(for: job, seed: seed))
+                player.perform(.play(level))
+                return (won: player.work(on: job), player: player)
+            }
+            let wins = games.filter(\.won)
+            report("\(level): \(job.title)", wins.count == games.count, "\(wins.count) of \(games.count), \(spread(wins.map { finalTrace($0.player) }))")
+        }
+        for lead in leads {
+            let nights = some.prefix(2).map { seed in
+                var player = Player(Game(scenario, jobs: jobs + leads, seed: seed))
+                player.perform(.play(level))
+                return player.solve(lead)
+            }
+            report("\(level): \(lead.id)", nights.allSatisfy { $0 != nil }, "in \(nights.map { $0.map(String.init) ?? "-" }.joined(separator: ", ")) nights")
+        }
+    }
+}
+
+// The levels alone: hackerz-sim --difficulty
+if CommandLine.arguments.contains("--difficulty") {
+    checkDifficulty()
+    exit(failures == 0 ? 0 : 1)
+}
+
+// The career alone: hackerz-sim --career
+if CommandLine.arguments.contains("--career") {
+    checkCareer()
+    exit(failures == 0 ? 0 : 1)
+}
+
+// The leads alone, step by step: hackerz-sim --leads --show
+if CommandLine.arguments.contains("--leads") {
+    checkLeads()
     exit(failures == 0 ? 0 : 1)
 }
 
@@ -144,41 +265,21 @@ for (job, allowed) in zip(jobs, [15...45, 18...50, 25...62]) {
 }
 
 // 5.
+checkLeads()
+
+// 6.
 checkLoot()
 
-// 6. A whole career: every job and all the loot, then the clinic. It pays for some of the shop, but never for all of it.
-do {
-    var player = Player(Game(scenario, jobs: jobs, seed: 1)), bought: [String] = []
-    @MainActor func shop() {
-        while let next = Ware.hardware.compactMap({ ware in player.game.offer(ware).map { (ware, $0) } })
-            .filter({ player.game.objection(to: .buy($0.0)) == nil }).min(by: { $0.1.price < $1.1.price }) {
-            player.perform(.buy(next.0))
-            bought.append("\(next.0) \(next.1.to)")
-        }
-    }
-    var isFine = true
-    for job in jobs {
-        isFine = player.work(on: job) && isFine
-        let career = player.game.state.career
-        print("      after \(job.title): day \(player.game.state.day), \(career.credits) credits, \(career.reputation) reputation, \(career.rank)")
-        shop()
-        for loot in job.loot { isFine = player.fetch(loot, from: job) && isFine }
-        shop()
-        print("      after its loot: day \(player.game.state.day), bought \(bought.joined(separator: ", "))")
-    }
-    for loot in scenario.loot { isFine = player.fetch(loot, from: scenario) && isFine }
-    shop()
-    let left = Ware.hardware.count { player.game.offer($0) != nil }
-    player.perform(.choose(nil))
-    let won = player.scout() && player.stealQuietly()
-    report("career", isFine && won && left > 0, "bought \(bought.count) upgrades, \(player.game.state.career.credits) credits left, out with the record on day \(player.game.state.day), \(spread([finalTrace(player)]))")
-    print("      " + bought.joined(separator: ", "))
-}
+// 7.
+checkCareer()
 
-// 7. Whatever anyone does, every run ends and there is always something left to do.
+// 8.
+checkDifficulty()
+
+// 9. Whatever anyone does, every run ends and there is always something left to do.
 var stuck = 0, longest = 0, deaths = 0, records = 0
 for seed in 1...(seeds * 25) {
-    var game = Game(scenario, jobs: jobs, seed: seed)
+    var game = Game(scenario, jobs: jobs + leads, seed: seed)
     var dice = SplitMix64(seed: seed &* 7919)
     var steps = 0
     while game.state.day < 12, game.state.phase != .epilogue {

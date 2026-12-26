@@ -11,7 +11,7 @@ Hendrik decided these. Ask him before you depart from one.
 - **Apple frameworks only.** SwiftUI, RealityKit and AVFAudio on macOS 27. Tools like Blender and Kokoro stay outside: the game ships what they produce.
 - **A Swift package and `scripts/bundle.py`** build the app. An Xcode project comes when the App Store, iCloud or Game Center needs one.
 - **An original world, in English.** Gibson gives the mood, the names and places are our own. The title is "HackerZ", alone.
-- **The player finds the solution.** The vault phrase, the badge that holds and what Record 026 really is belong inside the game. README, start screen, tutorial, spoken lines and commit messages stay free of them.
+- **The player finds the solution.** The vault phrase, the badge that holds, what Record 026 really is and what happened in Vesper Nine belong inside the game. README, start screen, tutorial, spoken lines and commit messages stay free of them.
 - **Signed on this Mac only.** Developer ID, notarization and publishing wait until he asks.
 
 The memories that `bd prime` prints hold the rest: hardware rules, story, and what was learned the hard way. Read them before you touch the 3D view, sound, dialogs, the build, or anything about hardware and the shop.
@@ -19,9 +19,11 @@ The memories that `bd prime` prints hold the rest: hardware rules, story, and wh
 ## How it fits together
 
 - **`HackerZCore`** is the rules: `Game.apply(Action)` returns `[Event]`, and the same seed always gives the same game. UI, files and the clock stay outside. A new rule goes here, with a test.
-- **`HackerZContent`** is everything that knows a contract: the texts and networks of Record 026 and the small jobs, the scripted players (`Route`), the tutorial (`Lesson`, `Course`), the voice of the deck (`Adviser` decides what is said, `Phrasebook` has the words) and that of the enemy (`House`, silent until you are noticed).
+- **`HackerZContent`** is everything that knows a contract: the texts and networks of Record 026, the small jobs and the dark networks (`Leads`), the scripted players (`Route`), the commands of the terminal (`Shell`), what to do next at the desk (`Agenda`), the tutorial (`Lesson`, `Course`), the voice of the deck (`Adviser` decides what is said, `Phrasebook` has the words) and that of the enemy (`House`, silent until you are noticed).
 - **`HackerZ`** is the app. `Stage` holds the real game and the practice job. `Game.scenario` is the job you are on, `Session.main` always Record 026. `Session` sends the actions and plays the events back one at a time, so the screen lags behind the rules: views show `shownPhase`, `shownTrace` and `shownCredits`, not `state`.
-- **One `RealityView`** (`NetworkView`) serves every screen. A second one sometimes stays black.
+- **One `RealityView`** (`NetworkView`) serves every screen, the desk too. A second one sometimes stays black.
+- **The room is a picture.** `Flat` knows where everything on the desk is, `GlowShader` paints Blender's photographs onto a plain black shape, and what you read on the screens is SwiftUI in perspective (`HomeView`). The network stands behind the large screen, which is a hole.
+- **The desk gives nothing away.** Of a dark network it shows only what the player has seen.
 - **The app target is on the main actor by default.** Code that the audio or render thread calls has to be `nonisolated`.
 - **Saved games outlive versions.** A new field in `GameState`, `Run`, `Echo` or `Career` needs a default for saves that lack it.
 - **Hints know what the player knows.** Seeing the ICE's next steps is a skill (`.foresight`) that can be lost, and every hint, widget and spoken line loses it too.

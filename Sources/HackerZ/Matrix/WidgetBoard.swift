@@ -14,7 +14,7 @@ enum Widget: String, Codable, CaseIterable, CodingKeyRepresentable, Identifiable
         case .system: "System"
         case .here: "Where You Are"
         case .knowledge: "What They Know"
-        case .log: "Log"
+        case .log: "Terminal"
         }
     }
 

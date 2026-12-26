@@ -38,9 +38,26 @@ public struct Phrasebook: Sendable {
     /// What a speaker says to be compared with the others.
     public var sample: [String] { [Self.watching] + (scenario.ice.first { $0.kind == .sentry }.map { [comes($0.id, in: 2, 0)] } ?? []) }
 
+    // MARK: In the dark
+
+    static let startDark = "You are in. Nobody has a map of this place. So we draw one."
+    static let survey = "A Surveyor can look into the next room before you do."
+    static let footsteps = "Something moves out there. I hear it, but I can't see it."
+    static let nextDoor = "Something is right next door. I can't tell what."
+    static let stranger = "Something heard that, and it is coming to look."
+    static let lockNextDoor = "There is a lock next door. Your Breaker can open it."
+    static let unnamedVault = "This door wants a phrase. If you have read enough, just say it."
+    static let lockdownInTheDark = "Lockdown. Whatever they keep in here is loose."
+    static let huntedClosely = "Something is right behind you. Keep moving."
+    static let hunted = "Something is two steps behind you. Keep moving."
+
+    private static let dark = [startDark, survey, footsteps, nextDoor, stranger, lockNextDoor, unnamedVault, lockdownInTheDark, huntedClosely, hunted]
+
     // MARK: ICE
 
-    func lockdown() -> String { "Lockdown. \(scenario.ice.first { $0.kind == .black }?.name ?? "ICE") is loose." }
+    func lockdown() -> String {
+        scenario.isDark ? Self.lockdownInTheDark : "Lockdown. \(scenario.ice.first { $0.kind == .black }?.name ?? "ICE") is loose."
+    }
     func caught(_ ice: String) -> String { "\(name(ice)) has seen you. You have \(ticks(Balance.sentryReportTicks)) to disappear." }
     func heard(_ ice: String, _ node: NodeID) -> String { "\(name(ice)) heard that and heads for \(place(node))." }
     func kills(_ ice: String, in time: Int) -> String {
@@ -100,8 +117,11 @@ public struct Phrasebook: Sendable {
         let nodes = scenario.nodes.map(\.id), ice = scenario.ice
         let sentries = ice.filter { $0.kind == .sentry }.map(\.id), black = ice.filter { $0.kind == .black }.map(\.id)
         let distances = 1..<nodes.count
-        var all = Self.fixed + [lockdown(), vault()]
-        all += (ice.count { $0.kind == .sentry && $0.fromDay <= 1 }...sentries.count).map(start) + nodes.map(startWithEcho)
+        var all = Self.fixed.filter { !scenario.isDark || $0 != Self.startUnarmed && $0 != Self.watching } + [vault()]
+        if scenario.isDark { all += Self.dark } else {
+            all += [lockdown()] + (ice.count { $0.kind == .sentry && $0.fromDay <= 1 }...sentries.count).map(start)
+        }
+        all += nodes.map(startWithEcho)
         all += (Self.marks[0]..<Balance.lockdownTrace).map(trace) + Self.foresight.map(untilLockdown)
         for id in sentries {
             all += [caught(id)] + nodes.map { heard(id, $0) }

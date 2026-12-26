@@ -11,7 +11,10 @@ final class Sound {
     /// Everything else steps back while somebody talks.
     private var isTalking = false { didSet { if isTalking != oldValue { adjustVolume() } } }
 
+    static let volumeKey = "volume"
     var isMuted = false { didSet { adjust() } }
+    /// Everything but the voices, from 0 to 1.
+    var volume = 1.0 { didSet { adjustVolume() } }
     /// Silent while another app is in front.
     var isInFront = true { didSet { adjust() } }
 
@@ -23,8 +26,9 @@ final class Sound {
     private var isSilent: Bool { isMuted || !isInFront }
 
     private func adjustVolume() {
-        let volume = isSilent ? 0 : isTalking ? 0.45 : 1
-        synth.set { $0.volume = volume }
+        // Squared, because that is how ears count.
+        let gain = isSilent ? 0 : volume * volume * (isTalking ? 0.45 : 1)
+        synth.set { $0.volume = gain }
     }
 
     private func adjust() {
@@ -82,9 +86,12 @@ final class Sound {
             case .breaker: note(.noise, 900, to: 120, 0.3, 0.22); note(.square, 110, to: 45, 0.3, 0.14)
             case .leech: note(.sine, 500, to: 1400, 0.3, 0.1)
             case .lull: note(.sine, 440, to: 300, 0.6, 0.13)
+            // A ping, and what comes back.
+            case .surveyor: for (i, gain) in [0.1, 0.045, 0.02].enumerated() { note(.sine, 1480, to: 1460, 0.4, gain, after: Double(i) * 0.24) }
             }
         case .fizzled, .refused: note(.square, 140, to: 110, 0.12, 0.06)
         case .unlocked: for (i, f) in [392.0, 523, 784].enumerated() { note(.sine, f, to: f, 0.22, 0.12, after: Double(i) * 0.09) }
+        case .surveyed: for (i, f) in [587.0, 740].enumerated() { note(.sine, f, to: f * 1.01, 0.3, 0.06, after: Double(i) * 0.11) }
         case .phraseRejected: note(.square, 170, to: 90, 0.35, 0.12)
         case .learned: note(.square, 880, to: 870, 0.06, 0.06); note(.square, 880, to: 870, 0.06, 0.06, after: 0.12)
         case .iceHeard: note(.sine, 1200, to: 700, 0.16, 0.08)
@@ -102,6 +109,11 @@ final class Sound {
     }
 
     func playTheme() { song() }
+
+    /// Something that you hear and don't see. The closer, the louder.
+    func playFootsteps(isClose: Bool) {
+        for (i, f) in [105.0, 90].enumerated() { note(.noise, f, to: 40, 0.16, isClose ? 0.5 : 0.24, after: Double(i) * 0.17) }
+    }
 
     /// The balance goes up a little.
     func playCoin() { note(.click, 2400, to: 2400, 0.02, 0.07) }

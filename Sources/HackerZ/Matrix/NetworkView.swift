@@ -1,7 +1,7 @@
 import RealityKit
 import SwiftUI
 
-/// The 3D picture behind everything else. There is one for as long as the app runs, and the desk covers it.
+/// The 3D picture behind everything else. There is one for as long as the app runs.
 ///
 /// Never make a second one. On macOS 27.3 a new RealityView in a large window sometimes never draws a single
 /// frame ("RenderGraph errors" in the log), and making yet another one does not help.
@@ -36,10 +36,15 @@ struct NetworkView: View {
         .ignoresSafeArea()
         .accessibilityHidden(true)
         .task(id: Turn(scene: ObjectIdentifier(session.scene), isShown: session.showsNetwork)) {
-            // Stay visible until the desk has faded in.
+            // Stay visible until what comes next has faded in.
             if !session.showsNetwork, (try? await Task.sleep(for: .seconds(0.8))) == nil { return }
-            scene = session.scene
+            // A saved game can go on in a network that nobody has loaded yet.
+            let next = session.scene
+            await next.build()
+            if Task.isCancelled { return }
+            scene = next
             session.scene.isResting = !session.showsNetwork
+            session.flat.tune(false)
         }
     }
 }

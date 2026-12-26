@@ -11,14 +11,15 @@ struct ShopPanel: View {
                 VStack(alignment: .leading, spacing: 9) {
                     Text("Faster and more at once, never quieter. The machine stays yours when you die. Programs don't.")
                         .font(Theme.small).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                    heading("Hardware")
-                    ForEach(Ware.hardware) { WareRow(session: session, ware: $0) }
-                    graphics
-                    heading("Programs that take no disk space")
-                    ForEach(Ware.programs) { WareRow(session: session, ware: $0) }
+                    Columns {
+                        heading("Hardware")
+                        ForEach(Ware.hardware) { WareRow(session: session, ware: $0) }
+                        graphics
+                    } second: {
+                        heading("Programs that take no disk space")
+                        ForEach(Ware.programs) { WareRow(session: session, ware: $0) }
+                    }
                 }
-                .frame(maxWidth: 760)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .frame(maxHeight: .infinity)

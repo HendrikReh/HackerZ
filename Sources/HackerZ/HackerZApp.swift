@@ -7,7 +7,10 @@ struct HackerZApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var launch = Launch()
     @State private var showsAbout = false
+    @State private var display = Display()
     @AppStorage("mute") private var isMuted = false
+    @AppStorage(Sound.volumeKey) private var volume = 1.0
+    @AppStorage(Voice.volumeKey) private var voiceVolume = 1.0
     @AppStorage(Voice.modeKey) private var voiceMode = Voice.Mode.spoken
     @AppStorage(Voice.speakerKey) private var speaker = Voice.Speaker.heart
 
@@ -16,7 +19,7 @@ struct HackerZApp: App {
             Group {
                 switch launch.result {
                 case .success(let stage):
-                    RootView(stage: stage, session: stage.session, showsAbout: $showsAbout).environment(stage)
+                    RootView(stage: stage, session: stage.session, display: display, showsAbout: $showsAbout).environment(stage)
                         .onAppear { delegate.stage = stage }
                         // The red button and Close. Quitting goes through the delegate.
                         .dismissalConfirmationDialog(AppDelegate.question, shouldPresent: stage.asksBeforeClosing) {
@@ -28,6 +31,7 @@ struct HackerZApp: App {
             }
             .frame(minWidth: 1240, minHeight: 740)
             .preferredColorScheme(.dark)
+            .background(WindowReader { display.attach($0, size: launch.stage?.main.options.window) })
             // Out here, because it also has to work when the game could not be loaded.
             .sheet(isPresented: $showsAbout) { AboutView() }
         }
@@ -35,6 +39,9 @@ struct HackerZApp: App {
         .commands {
             CommandGroup(replacing: .appInfo) {
                 Button("About HackerZ") { showsAbout = true }
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { launch.stage?.session.showsSettings = true }.keyboardShortcut(",").disabled(launch.stage == nil)
             }
             CommandGroup(replacing: .newItem) {
                 Button("New Game…") { launch.stage?.main.newGame() }
@@ -60,6 +67,8 @@ struct HackerZApp: App {
             }
         }
         .onChange(of: isMuted, initial: true) { launch.stage?.main.sound.isMuted = isMuted }
+        .onChange(of: volume, initial: true) { launch.stage?.main.sound.volume = volume }
+        .onChange(of: voiceVolume, initial: true) { launch.stage?.main.sound.voice.volume = voiceVolume }
         .onChange(of: voiceMode, initial: true) {
             launch.stage?.main.sound.voice.mode = voiceMode
             launch.stage?.practice?.tell(again: true)
@@ -105,7 +114,7 @@ private final class Launch {
         result = Result {
             let options = Options(CommandLine.arguments)
             let scenario = try Contract.record026(folder: options.content)
-            return Stage(Session(scenario, jobs: try Contract.jobs(memories: scenario.memories), options: options), practiceJob: try Contract.practice(memories: scenario.memories))
+            return Stage(Session(scenario, jobs: try Contract.jobs(memories: scenario.memories), leads: try Contract.leads(memories: scenario.memories), options: options), practiceJob: try Contract.practice(memories: scenario.memories))
         }
     }
 }
@@ -121,6 +130,8 @@ struct Options {
     var pace = 1.0
     /// Acts as if Reduce Motion were on.
     var isStill = false
+    /// The window to start with, as in 1240x740.
+    var window: CGSize?
 
     init(_ arguments: [String]) {
         func value(_ name: String) -> String? {
@@ -132,6 +143,8 @@ struct Options {
         content = value("content").map { URL(filePath: $0) }
         pace = value("pace").flatMap(Double.init) ?? 1
         isStill = arguments.contains("--still")
+        let sides = value("window")?.split(separator: "x").compactMap { Double($0) } ?? []
+        if sides.count == 2 { window = CGSize(width: sides[0], height: sides[1]) }
     }
 }
 
@@ -139,6 +152,7 @@ struct RootView: View {
     let stage: Stage
     /// The one on the screen.
     @Bindable var session: Session
+    let display: Display
     @Binding var showsAbout: Bool
     @Environment(\.accessibilityReduceMotion) private var systemReducesMotion
     private var reduceMotion: Bool { systemReducesMotion || session.options.isStill }
@@ -152,11 +166,14 @@ struct RootView: View {
                 StartView(session: session, showsAbout: $showsAbout)
             } else {
                 switch session.shownPhase {
-                case .desk: DeskView(session: session)
+                case .desk: HomeView(session: session)
                 case .run: MatrixView(session: session)
                 case .flatline: if session.course == nil { FlatlineView(session: session) } else { PracticeFlatlineView(session: session) }
                 case .verdict: if session.course == nil { VerdictView(session: session) } else { PracticeEndView(session: session) }
                 case .epilogue: EndView(session: session)
+                }
+                if session.scene.isCrossing {
+                    Color.clear.contentShape(.rect).onTapGesture { session.scene.skipFlight() }.accessibilityHidden(true)
                 }
                 // The network has the last word, and by then you are somewhere else.
                 if session.shownPhase != .run {
@@ -176,6 +193,7 @@ struct RootView: View {
         .font(Theme.body)
         .tint(Theme.cyan)
         .sheet(isPresented: $session.showsHelp) { HowToPlay() }
+        .sheet(isPresented: $session.showsSettings, onDismiss: display.goOn) { SettingsView(main: stage.main, display: display) }
         .confirmationDialog("Start again from Z.01?", isPresented: $session.asksForNewGame) {
             Button("Start Again", role: .destructive) { session.startAgain() }
         } message: {
@@ -187,6 +205,7 @@ struct RootView: View {
         .onChange(of: reduceMotion, initial: true) { stage.reduceMotion(reduceMotion) }
         .task {
             await session.scene.build()
+            await session.prepare()
             await session.runDemo()
         }
     }

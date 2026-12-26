@@ -70,7 +70,7 @@ extension Game {
     }
 
     /// Whether everything is on the disk that the practice job takes.
-    public var isPackedForPractice: Bool { Payload.allCases.allSatisfy(hasUsable) }
+    public var isPackedForPractice: Bool { [.breaker, .leech, .lull].allSatisfy(hasUsable) }
 }
 
 extension Lesson {

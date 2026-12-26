@@ -11,7 +11,7 @@ struct HUD: View {
     var body: some View {
         VStack(spacing: 10) {
             TraceBar(trace: session.shownTrace, isLockedDown: session.state.run?.isLockedDown == true && session.shownTrace >= 100,
-                     label: status, haul: session.course == nil ? session.game.haul : nil, board: board, isLit: session.isLit(.trace))
+                     label: status, haul: session.course == nil ? session.game.haul : nil, board: board, isLit: session.isLit(.trace)) { session.showsSettings = true }
             GeometryReader { space in
                 FreeLayout {
                     if !board.isCleared {
@@ -26,6 +26,7 @@ struct HUD: View {
             .overlay(alignment: .bottom) {
                 if session.course != nil, !session.showsFiles {
                     CoachCard(session: session, scale: scale).frame(maxWidth: 600 * scale)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { session.scene.makeRoom(for: $0) }
                         .padding(.leading, board.isCleared ? 0 : Widget.leftWidth + 10)
                         .padding(.trailing, board.isCleared ? 0 : Widget.rightWidth + 10)
                 }
@@ -46,7 +47,7 @@ struct HUD: View {
         case .system: SystemWidget(session: session)
         case .here: HereWidget(session: session)
         case .knowledge: KnowledgeWidget(session: session)
-        case .log: LogWidget(session: session)
+        case .log: TerminalWidget(session: session, isRoomy: size.height >= 900)
         }
     }
 
@@ -63,6 +64,7 @@ private struct TraceBar: View {
     let haul: Int?
     let board: WidgetBoard
     let isLit: Bool
+    let openSettings: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
@@ -75,6 +77,7 @@ private struct TraceBar: View {
             }
             .menuStyle(.button).buttonStyle(NeonButton(color: Theme.dim)).fixedSize()
             .help("Show, hide or put back. H clears the view.")
+            SettingsButton(action: openSettings)
         }
         // The bag is as high as the bar, and the bar as high as it needs to be.
         .fixedSize(horizontal: false, vertical: true)
@@ -149,7 +152,7 @@ private struct HereWidget: View {
                             }
                             if canRead {
                                 Button("Read Files") { session.perform(.browse) }.buttonStyle(NeonButton())
-                                    .help("B: \(Balance.browseTime) ticks, +\(Balance.browseNoise)% noise")
+                                    .help("B: \(Balance.browseTime) ticks, +\(session.game.browseNoise)% noise")
                                     .lit(session.isLit(.browse))
                             }
                         }
@@ -197,22 +200,52 @@ private struct HereWidget: View {
     }
 }
 
-private struct LogWidget: View {
-    let session: Session
+/// What has happened, and another way to say what happens next. Whatever you click appears here as a command.
+private struct TerminalWidget: View {
+    @Bindable var session: Session
+    let isRoomy: Bool
+    @FocusState private var isTyping: Bool
 
     var body: some View {
-        let lines = session.lines
         WidgetFrame(widget: .log, board: session.widgets) {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(lines.suffix(7)) { line in
-                    Text(line.text).font(Theme.small).foregroundStyle(line.color)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .opacity(line.id == lines.last?.id ? 1 : 0.8)
+            VStack(alignment: .leading, spacing: 6) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 4) { ForEach(session.lines) { row($0) } }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
                 }
+                .defaultScrollAnchor(.bottom)
+                .defaultScrollAnchor(.top, for: .alignment)
+                .scrollIndicators(.never)
+                .frame(height: isRoomy ? 232 : 128)
+                HStack(spacing: 6) {
+                    Text("›").font(Theme.heading).foregroundStyle(isTyping ? Theme.cyan : Theme.dim)
+                    TextField("Command", text: $session.prompt, prompt: Text(isTyping ? "help" : "T to type").foregroundStyle(Theme.dim.opacity(0.7)))
+                        .textFieldStyle(.plain).font(Theme.small).autocorrectionDisabled().focused($isTyping)
+                        .onSubmit {
+                            session.enter()
+                            // One command is rarely all.
+                            isTyping = session.isTyping
+                        }
+                        .accessibilityLabel("Command")
+                }
+                .padding(.horizontal, 7).padding(.vertical, 5)
+                .background(Theme.background.opacity(0.8))
+                .overlay { Rectangle().strokeBorder(isTyping ? Theme.cyan : Theme.line, lineWidth: 1) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
         }
+        .onChange(of: session.isTyping, initial: true) { isTyping = session.isTyping }
+        .onChange(of: isTyping) { session.isTyping = isTyping }
+        .onDisappear { session.isTyping = false }
+    }
+
+    private func row(_ line: Session.Line) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if line.isCommand { Text("›").foregroundStyle(line.color) }
+            Text(line.text).foregroundStyle(line.color).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(Theme.small)
+        .opacity(line.id == session.lines.last?.id ? 1 : 0.85)
     }
 }
 
@@ -256,7 +289,7 @@ private struct DeckBar: View {
     private func isRunning(_ program: Program) -> Bool { session.state.run?.running.contains { $0.id == program.id } == true }
 
     private var hint: String {
-        if session.armed == nil { return "Click a node to go there, or arrows and ↩.\nDrag to look around, C goes back." }
+        if session.armed == nil { return "Click a node to go there, or arrows and ↩.\nT to type, drag to look around." }
         return session.targets.isEmpty ? "Nothing in reach for this.\nEsc to put it away" : "Pick a target.\nEsc to put it away"
     }
 }

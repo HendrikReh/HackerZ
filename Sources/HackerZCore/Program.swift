@@ -6,6 +6,8 @@ public enum Payload: String, Codable, CaseIterable, Sendable {
     case leech
     /// Puts ICE to sleep.
     case lull
+    /// Finds out what a place is. For networks that nobody has shown you.
+    case surveyor
 }
 
 /// How a program hides.
@@ -30,7 +32,7 @@ public enum Delivery: String, Codable, CaseIterable, Sendable {
 
 /// One learnable piece of a program. ICE studies pieces, not whole programs.
 public enum Part: String, Codable, CaseIterable, Sendable, CodingKeyRepresentable {
-    case breaker, leech, lull
+    case breaker, leech, lull, surveyor
     case bare, mirror, drift
     case direct, delayed, relay
 
@@ -45,15 +47,15 @@ public enum Part: String, Codable, CaseIterable, Sendable, CodingKeyRepresentabl
     public var size: Int {
         switch self {
         case .breaker: 3
-        case .leech, .lull: 2
+        case .leech, .lull, .surveyor: 2
         case .bare, .direct: 0
         case .mirror, .drift, .delayed: 1
         case .relay: 2
         }
     }
 
-    /// `bare` and `direct` are the absence of a trick, so there is nothing to learn.
-    public var canBeLearned: Bool { self != .bare && self != .direct }
+    /// `bare` and `direct` are the absence of a trick, and a Surveyor only listens. There is nothing to learn.
+    public var canBeLearned: Bool { self != .bare && self != .direct && self != .surveyor }
 }
 
 public struct Program: Codable, Hashable, Identifiable, Sendable {
@@ -131,17 +133,20 @@ public enum Balance {
     public static let patrolPace = 2, huntPace = 1
     /// How many ticks ahead you can tell what the ICE will do.
     public static let foresight = 3
+    /// How many steps away you hear ICE in the dark.
+    public static let hearing = 2
 
     public static func noise(_ payload: Payload) -> Double {
         switch payload {
         case .breaker: 14
         case .leech: 8
         case .lull: 5
+        case .surveyor: 3
         }
     }
 
     /// Units of work for one lock or one copy. A core does one per tick.
-    public static let breakerWork = 7, leechWork = 2, recordWork = 3, lootWork = 3, nimbleSaves = 1
+    public static let breakerWork = 7, leechWork = 2, recordWork = 3, lootWork = 3, surveyWork = 2, nimbleSaves = 1
     public static let driftFactor = 1.5, relayWork = 1
     /// Ticks by which these shorten a Lull.
     public static let driftSleep = 2, relaySleep = 1

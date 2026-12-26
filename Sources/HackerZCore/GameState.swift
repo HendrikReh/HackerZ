@@ -16,6 +16,7 @@ public struct GameState: Codable, Equatable, Sendable {
     public internal(set) var day = 1
     /// Z.01, Z.02 and so on.
     public internal(set) var version = 1
+    public internal(set) var difficulty = Difficulty.normal
     public internal(set) var hardware = Hardware()
     /// Money, name and everything else that outlives you.
     public internal(set) var career = Career()
@@ -36,6 +37,10 @@ public struct GameState: Codable, Equatable, Sendable {
     /// Your last body, if nobody has reached it yet.
     public internal(set) var echo: Echo?
     public internal(set) var relicsTaken: Set<String> = []
+    /// Your own maps of networks that nobody has shown you.
+    public internal(set) var chart = Chart()
+    /// What you have told people, oldest first.
+    public internal(set) var reports: [Report] = []
     public internal(set) var run: Run?
     public internal(set) var ending: String?
     /// How you got out with the record. Missing in saves from before this was kept.
@@ -121,8 +126,12 @@ public enum Action: Codable, Equatable, Sendable {
     /// Which job the next run is about. `nil` is the main contract.
     case choose(String?)
     case buy(Ware)
+    /// Tells somebody what you think has happened: a word for every gap in the statement.
+    case tell(String, [String: String])
     case sleep
     case jackIn
+    /// Another difficulty, from now on. Possible at any time, and takes none.
+    case play(Difficulty)
     // Inside
     case move(NodeID)
     case wait
@@ -159,6 +168,10 @@ public enum Event: Equatable, Sendable {
     case faded(Program, at: NodeID)
     case lockWeakened(NodeID, left: Int)
     case unlocked(NodeID)
+    /// Now you know what this place is and where its lines go.
+    case surveyed(NodeID)
+    /// Somebody has heard your story. What it was worth turns out the next morning.
+    case told(String)
     case phraseRejected
     case recordTaken
     /// Something that sells was copied.

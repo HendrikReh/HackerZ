@@ -40,7 +40,9 @@ import HackerZCore
         #expect(Program(id: 0, .breaker, .drift, .direct).size == 4 && Program(id: 0, .lull, .bare, .direct).size == 2)
         #expect(Hardware().memory == 6 && Hardware().cores == 1 && Hardware().gpu == 0)
         #expect(Balance.sentryContactNoise == 18 && Balance.browseTime == 2 && Balance.lockdownTrace == 100)
-        let start = Game(scenario, seed: 1)
+        var start = Game(scenario, seed: 1)
+        start.apply(.play(.hard))
+        #expect(start.state.difficulty == .normal)
         #expect(!(1...8).contains(where: start.leavesTrace) && (9...10).contains(where: start.leavesTrace))
         #expect(scenario.memories.count == 5 && scenario.memories.contains { $0.perk == .foresight && $0.title == "Eleven floors in the dark" })
     }

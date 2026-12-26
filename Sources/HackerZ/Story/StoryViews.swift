@@ -5,7 +5,9 @@ import SwiftUI
 struct FlatlineView: View {
     let session: Session
 
-    var body: some View {
+    var body: some View { Enlarged { _, _ in page } }
+
+    private var page: some View {
         VStack(spacing: 24) {
             Text("FLATLINE").font(.system(size: 46, weight: .black, design: .monospaced)).kerning(8).foregroundStyle(Theme.red)
             Text("Something tall bends down to \(Session.label(session.state.version)) and is very gentle about it.\nThe backup is eleven hours old, and it doesn't quite fit any more. One thing has to stay behind.")
@@ -56,7 +58,9 @@ private struct MemoryCard: View {
 struct VerdictView: View {
     let session: Session
 
-    var body: some View {
+    var body: some View { Enlarged { _, _ in page.frame(maxWidth: .infinity, maxHeight: .infinity) } }
+
+    private var page: some View {
         HStack(alignment: .top, spacing: 14) {
             Panel(title: "You open it. Everybody does.", accent: Theme.violet) {
                 ScrollView {

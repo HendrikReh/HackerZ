@@ -12,17 +12,23 @@ struct WorkbenchPanel: View {
 
     var body: some View {
         Panel(title: "Workbench") {
-            // In a small window the parts shrink, so that the deck always stays in sight. A long deck scrolls.
-            ViewThatFits(in: .vertical) {
-                bench(isTight: false)
-                bench(isTight: true)
-                bench(isTight: true, scrolls: true)
+            // In a small window the parts shrink, so that the deck stays in sight. A long deck scrolls.
+            // Only the window decides that. What you have built must not move the buttons under the pointer.
+            GeometryReader { space in
+                let isTight = space.size.height < 700
+                ViewThatFits(in: .vertical) {
+                    bench(isTight: isTight)
+                    bench(isTight: isTight, scrolls: true)
+                }
             }
-            .frame(maxHeight: .infinity, alignment: .top)
         }
         .frame(maxHeight: .infinity)
         // A new game counts its programs from 1 again.
         .onChange(of: session.state.deck.map(\.id)) { if edited == nil { editing = nil } }
+        .onChange(of: session.wished, initial: true) {
+            guard let wish = session.wished else { return }
+            (payload, editing, session.wished) = (wish, nil, nil)
+        }
     }
 
     private func bench(isTight: Bool, scrolls: Bool = false) -> some View {
@@ -39,7 +45,7 @@ struct WorkbenchPanel: View {
 
     private func parts(isTight: Bool) -> some View {
         VStack(alignment: .leading, spacing: isTight ? 8 : 14) {
-            row("What it does", Payload.allCases, $payload, isTight) { Part($0) }
+            row("What it does", payloads, $payload, isTight) { Part($0) }
             row("How it hides", Mask.allCases, $mask, isTight) { Part($0) }
             row("How it gets there", Delivery.allCases, $delivery, isTight) { Part($0) }
         }
@@ -59,6 +65,11 @@ struct WorkbenchPanel: View {
             Text(part(choice.wrappedValue).explanation).font(Theme.small).fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 30, alignment: .topLeading)
         }
+    }
+
+    /// Nobody needs a Surveyor before there is something to survey.
+    private var payloads: [Payload] {
+        Payload.allCases.filter { $0 != .surveyor || session.hasLeads || session.state.deck.contains { $0.payload == .surveyor } }
     }
 
     private var draft: Program { Program(id: 0, payload, mask, delivery) }

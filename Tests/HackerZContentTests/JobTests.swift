@@ -28,8 +28,8 @@ import Testing
     }
 
     /// Documents, loot and jobs share one list each, so a name may exist only once in the whole game.
-    @Test func everythingHasItsOwnName() {
-        let all = [main] + jobs
+    @Test func everythingHasItsOwnName() throws {
+        let all = try [main] + jobs + Contract.leads(memories: main.memories)
         for ids in [all.map(\.id), all.flatMap(\.documents).map(\.id), all.flatMap(\.loot).map(\.id)] {
             #expect(Set(ids).count == ids.count)
         }

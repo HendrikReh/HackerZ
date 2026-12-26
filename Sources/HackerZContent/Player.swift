@@ -33,7 +33,7 @@ public struct Player: Sendable {
         if goal(game) { return true }
         struct Key: Hashable {
             let position: NodeID, ice: [Ice], locks: [NodeID: Int], running: [Running], seen: [Part: Int]
-            let library: Int, hasRecord: Bool
+            let library: Int, chart: Int, hasRecord: Bool
             init(_ state: GameState, _ run: Run, _ isThorough: Bool) {
                 position = run.position
                 ice = run.ice
@@ -41,6 +41,7 @@ public struct Player: Sendable {
                 running = run.running
                 seen = isThorough ? state.seen : [:]
                 library = state.library.count
+                chart = state.chart.surveyed.count
                 hasRecord = run.hasRecord
             }
         }
@@ -106,8 +107,9 @@ public enum Route: String, CaseIterable, Sendable {
     case doomed
 
     /// Plays from a fresh start until the record is out, or the plan fails.
-    public func play(_ scenario: Scenario, seed: UInt64) -> (player: Player, won: Bool) {
+    public func play(_ scenario: Scenario, seed: UInt64, _ difficulty: Difficulty = .normal) -> (player: Player, won: Bool) {
         var player = Player(Game(scenario, seed: seed))
+        if difficulty != .normal { player.perform(.play(difficulty)) }
         let won = switch self {
         case .quiet: player.scout() && player.stealQuietly()
         case .loud: player.stealLoudly()
@@ -238,6 +240,37 @@ extension Player {
             && reach(using: sensible, limit: limit) { $0.state.phase == .desk }
     }
 
+    /// Finds out what has happened, night after night, and tells everybody who has asked. Goes to the papers one by one,
+    /// the closest first, and leaves before it gets hot. Returns the nights it took, or `nil` if it never found out.
+    public mutating func solve(_ job: Scenario, nights: Int = 12, limit: Int = 60_000) -> Int? {
+        guard let inquiry = job.inquiry else { return nil }
+        func missing(_ game: Game) -> [Scenario.Document] {
+            let answers = inquiry.blanks.compactMap { blank in blank.words.first { $0.id == inquiry.truth[blank.id] }?.from }
+            // What proves it, what is needed to say it, and the clues to the vault.
+            let wanted = Set(answers + (job.vault.clues ?? []))
+            return job.documents.filter { wanted.contains($0.id) && $0.exists(on: game.state.day) && !game.state.library.contains($0.id) }
+        }
+        while !game.isOffered(job) { perform(.sleep) }
+        for night in 1...nights {
+            let papers = missing(game).filter { $0.place != "inbox" }
+            guard !papers.isEmpty || !game.state.library.contains(job.recordDocument) else {
+                for id in game.state.library where !game.state.read.contains(id) { perform(.read(id)) }
+                for listener in game.listeners(of: job) { perform(.tell(listener.id, inquiry.truth)) }
+                perform(.sleep)
+                return night - 1
+            }
+            guard goBackIn(job, with: [(.breaker, .drift, .delayed), (.leech, .drift, .direct), (.lull, .drift, .direct), (.lull, .bare, .direct)]) else { return nil }
+            // One thing at a time: the next paper, or the vault once there is nothing left to read.
+            let goal = papers.min { game.scenario.hops(from: job.start, to: $0.place) < game.scenario.hops(from: job.start, to: $1.place) }
+            let place = goal?.place ?? job.recordNode, doors = doors(to: place), sensible = only(breaking: goal == nil ? doors.subtracting([job.vault.node]) : doors, copying: place)
+            let found = reach(at: place, using: sensible, saying: goal == nil ? job.vault.phrase(on: game.state.day) : nil, work: Self.left(at: doors), limit: limit) { game in
+                goal.map { game.state.library.contains($0.id) } ?? (game.state.run?.hasRecord == true)
+            }
+            guard found, reach(using: sensible, limit: limit, { $0.state.phase == .desk }) else { return nil }
+        }
+        return nil
+    }
+
     /// A night for one piece of loot and nothing else. Quiet if possible, or fast where something sleeps only for a moment.
     public mutating func fetch(_ loot: Scenario.Loot, from job: Scenario, limit: Int = 200_000) -> Bool {
         var isUnsure = false
@@ -259,7 +292,7 @@ extension Player {
 
     private mutating func goBackIn(_ job: Scenario, with programs: [(Payload, Mask, Delivery)]) -> Bool {
         // The main contract is chosen whenever nothing else is.
-        perform(.choose(job.terms == nil ? nil : job.id))
+        perform(.choose(job.isMain ? nil : job.id))
         // Whoever comes with the same tricks every night finds them blocked.
         while (game.state.seen.values.max() ?? 0) >= Balance.notedAt - 1 { perform(.sleep) }
         for program in game.state.deck where !program.isGift { perform(.scrap(program.id)) }

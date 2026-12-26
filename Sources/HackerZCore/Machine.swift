@@ -22,6 +22,8 @@ public struct Running: Codable, Hashable, Identifiable, Sendable {
         case waiting
         /// A Lull that keeps its node quiet. Uses memory only.
         case holding
+        /// A planted Surveyor that has seen everything and stays to see who comes by. Uses memory only.
+        case watching
     }
 
     /// Work is counted in sixtieths, so that up to six programs can share a core without rounding.
@@ -72,6 +74,7 @@ extension Run {
                 case .waiting:
                     if item.program.payload == .leech, !run.isBreaking(item.node) { run.running[index].stage = .working }
                     continue
+                case .watching: continue
                 case .holding: run.running[index].left -= Running.unit
                 case .working: run.running[index].left -= share
                 }
@@ -86,7 +89,7 @@ extension Run {
                     }
                 }
             }
-            if run.running.allSatisfy({ $0.stage == .waiting && $0.program.payload == .lull }) { break }
+            if run.running.allSatisfy({ $0.stage == .watching || $0.stage == .waiting && $0.program.payload == .lull }) { break }
         }
         return done
     }

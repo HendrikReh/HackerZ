@@ -68,10 +68,12 @@ public struct Payday: Equatable, Sendable {
     public internal(set) var job: String?
     public internal(set) var pay = 0
     public internal(set) var haul = 0
+    /// For what you have told somebody.
+    public internal(set) var tips = 0
     /// Reputation for the job, for never being seen while doing it, and for every place that was new to you.
     public internal(set) var fame = 0, clean = 0, places = 0
 
-    public var credits: Int { pay + haul }
+    public var credits: Int { pay + haul + tips }
     public var reputation: Int { fame + clean + places }
     var isNothing: Bool { credits == 0 && reputation == 0 }
 }

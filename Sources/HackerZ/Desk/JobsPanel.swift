@@ -8,16 +8,45 @@ struct JobsPanel: View {
     var body: some View {
         Panel(title: "Jobs", accent: Theme.green) {
             ScrollView {
+                let leads = session.leads.filter(session.game.isOffered)
                 VStack(alignment: .leading, spacing: 9) {
                     Text("Every night in there costs a day. Whatever else you carry out is paid for as well.")
                         .font(Theme.small).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                    ForEach([session.main] + session.jobs, id: \.id) { JobCard(session: session, job: $0) }
+                    Columns {
+                        if !leads.isEmpty { heading("Somebody pays you to go there", Theme.green) }
+                        ForEach([session.main] + session.jobs, id: \.id) { JobCard(session: session, job: $0) }
+                    } second: {
+                        if !leads.isEmpty {
+                            heading("Nobody pays you to go there", Theme.violet)
+                            ForEach(leads, id: \.id) { LeadCard(session: session, lead: $0) }
+                        }
+                    }
                 }
-                .frame(maxWidth: 760)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .frame(maxHeight: .infinity)
+    }
+
+    private func heading(_ text: String, _ color: Color) -> some View {
+        Text(text).font(Theme.heading).foregroundStyle(color).padding(.top, 4).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Side by side if there is room for it, otherwise one below the other.
+struct Columns<First: View, Second: View>: View {
+    @ViewBuilder let first: First
+    @ViewBuilder let second: Second
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let isWide = width >= 860
+        let layout = isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: 24)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 9))
+        layout {
+            VStack(alignment: .leading, spacing: 9) { first }.frame(maxWidth: isWide ? .infinity : 760, alignment: .leading)
+            VStack(alignment: .leading, spacing: 9) { second }.frame(maxWidth: isWide ? .infinity : 760, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }
 
@@ -61,17 +90,50 @@ private struct JobCard: View {
     }
 }
 
+private struct LeadCard: View {
+    let session: Session
+    let lead: Scenario
+
+    var body: some View {
+        let isChosen = session.scenario.id == lead.id
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(lead.inquiry?.question ?? lead.title).font(.system(size: 15, weight: .bold, design: .monospaced)).foregroundStyle(isChosen ? Theme.violet : Theme.text)
+                Text(session.progress(of: lead)).font(Theme.small).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                ForEach(session.game.knownLoot(in: lead)) { loot in
+                    Text("Still there: \(loot.name), \(loot.worth.inCredits)").font(Theme.small).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
+                }
+                if let echo = session.state.echo, echo.job == lead.id {
+                    Text("\(Session.label(echo.version)) is still lying there.").font(Theme.small).foregroundStyle(Theme.violet)
+                }
+            }
+            Spacer(minLength: 8)
+            Button("Case Book") { session.open(.cases) }.buttonStyle(NeonButton(color: Theme.dim))
+            if isChosen {
+                Label("Next", systemImage: "location.fill").font(Theme.heading).foregroundStyle(Theme.violet).padding(.vertical, 7)
+            } else {
+                Button("Go There") { session.choose(lead) }.buttonStyle(NeonButton(color: Theme.violet)).accessibilityLabel("Go to \(lead.target)")
+            }
+        }
+        .padding(12)
+        .background(isChosen ? Theme.violet.opacity(0.07) : Theme.background.opacity(0.55))
+        .overlay { Rectangle().strokeBorder(isChosen ? Theme.violet.opacity(0.7) : Theme.line.opacity(0.7), lineWidth: 1) }
+        .accessibilityElement(children: .contain)
+    }
+}
+
 /// What last night was worth.
 struct ReceiptCard: View {
     let session: Session
     let payday: Payday
 
     var body: some View {
-        Panel(title: payday.job == nil ? "You got out" : "Job done", accent: Theme.green) {
+        Panel(title: payday.job != nil ? "Job done" : payday.haul + payday.places > 0 ? "You got out" : "This morning", accent: Theme.green) {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 18, verticalSpacing: 5) {
                 if payday.pay > 0 { row(job?.title ?? "The job", credits: payday.pay) }
                 if payday.haul > 0 { row("What you carried", credits: payday.haul) }
-                if payday.fame > 0 { row("For the job", reputation: payday.fame) }
+                if payday.tips > 0 { row("What you told", credits: payday.tips) }
+                if payday.fame > 0 { row(payday.tips == 0 && payday.job != nil ? "For the job" : payday.job == nil ? "You were right" : "For the job, and for being right", reputation: payday.fame) }
                 if payday.clean > 0 { row("Nobody saw you", reputation: payday.clean) }
                 if payday.places > 0 { row(payday.places == 1 ? "A new place" : "\(payday.places) new places", reputation: payday.places) }
             }

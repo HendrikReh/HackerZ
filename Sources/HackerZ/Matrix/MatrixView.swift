@@ -28,6 +28,10 @@ struct MatrixView: View {
                     Label(problem, systemImage: "exclamationmark.triangle").padding().background(Theme.panel).foregroundStyle(Theme.red)
                 }
             }
+            // Nothing floats in front of the room on the way through the screen.
+            .opacity(session.scene.isCrossing ? 0 : 1)
+            .allowsHitTesting(!session.scene.isCrossing)
+            .animation(.easeInOut(duration: 0.5), value: session.scene.isCrossing)
             .onChange(of: space.size, initial: true) { _, size in session.scene.fit(size, margins) }
             .onChange(of: session.widgets.isCleared) { session.scene.fit(space.size, margins) }
         }
@@ -87,15 +91,18 @@ struct MatrixView: View {
                 }
             }
             ForEach(session.state.run?.ice ?? []) { ice in
-                if let point = places.ice[ice.id] { IceLabel(session: session, ice: ice).position(point) }
+                if let point = places.ice[ice.id] {
+                    if session.game.sense(ice) == .seen { IceLabel(session: session, ice: ice).position(point) }
+                    else { RumourLabel(session: session, ice: ice, count: places.heard[ice.id] ?? 1).position(point) }
+                }
             }
         }
         .frame(width: size.width, height: size.height)
     }
 
     /// Names go below their node and above their ICE. Where they would cover each other, they make room.
-    private func labelPlaces(in size: CGSize) -> (nodes: [NodeID: CGPoint], ice: [String: CGPoint]) {
-        guard let run = session.state.run else { return ([:], [:]) }
+    private func labelPlaces(in size: CGSize) -> (nodes: [NodeID: CGPoint], ice: [String: CGPoint], heard: [String: Int]) {
+        guard let run = session.state.run else { return ([:], [:], [:]) }
         let targets = session.targets
         var taken: [CGRect] = []
         func settle(_ start: CGRect, up: Bool) -> CGRect {
@@ -112,18 +119,26 @@ struct MatrixView: View {
         var nodes: [NodeID: CGPoint] = [:]
         // Where you are and where you can go keeps its place, the rest moves.
         func rank(_ node: NodeID) -> Int { node == run.position ? 0 : targets.contains(node) ? 1 : 2 }
-        for node in session.scenario.nodes.sorted(by: { (rank($0.id), $0.id) < (rank($1.id), $1.id) }) {
-            guard let point = session.scene.view.project(session.scene.position(node.id) - [0, 1.25, 0], in: size) else { continue }
+        for node in session.scenario.nodes.filter({ session.game.insight($0.id) > .none }).sorted(by: { (rank($0.id), $0.id) < (rank($1.id), $1.id) }) {
+            guard let point = session.scene.view.project(session.scene.doorstep(node.id), in: size) else { continue }
             let label = NodeLabel(session: session, node: node).roughSize
-            let rect = settle(CGRect(x: point.x - label.width / 2, y: point.y + 4, width: label.width, height: label.height), up: false)
+            let rect = settle(CGRect(x: point.x - label.width / 2, y: point.y + 2, width: label.width, height: label.height), up: false)
             taken.append(rect)
             nodes[node.id] = CGPoint(x: rect.midX, y: rect.midY)
         }
 
         var pieces: [String: CGPoint] = [:]
+        // Several noises from one place share a label, that of the first.
+        var heard: [String: Int] = [:], first: [String: String] = [:]
         for ice in run.ice {
-            guard let place = session.scene.icePositions[ice.id],
-                  let point = session.scene.view.project(place + [0, ice.kind == .black ? 1.7 : 0.75, 0], in: size) else { continue }
+            if session.game.sense(ice) == .heard, let bearing = session.game.bearing(of: ice) {
+                let source = "\(bearing.node) \(bearing.isBeyond)", owner = first[source] ?? ice.id
+                first[source] = owner
+                heard[owner, default: 0] += 1
+                if owner != ice.id { continue }
+            }
+            guard let place = session.game.sense(ice) == .seen ? session.scene.icePositions[ice.id] : session.scene.rumourPositions[ice.id],
+                  let point = session.scene.view.project(place + [0, ice.kind == .black ? 2.0 : 0.95, 0], in: size) else { continue }
             let label = CGSize(width: 128, height: 35), top: CGFloat = 64
             let start = CGRect(x: point.x - label.width / 2, y: max(top, point.y - 8 - label.height / 2), width: label.width, height: label.height)
             var rect = settle(start, up: true)
@@ -132,7 +147,7 @@ struct MatrixView: View {
             taken.append(rect)
             pieces[ice.id] = CGPoint(x: rect.midX, y: rect.midY)
         }
-        return (nodes, pieces)
+        return (nodes, pieces, heard)
     }
 }
 
@@ -149,9 +164,10 @@ private struct NodeLabel: View {
             VStack(spacing: 2) {
                 HStack(spacing: 5) {
                     if let symbol { Image(systemName: symbol).font(.system(size: 10)) }
-                    Text(node.name).font(Theme.heading)
+                    if insight == .glimpsed { Image(systemName: "questionmark").font(.system(size: 10)) }
+                    Text(name).font(Theme.heading)
                     if lock > 1 { Text("×\(lock)").font(Theme.small) }
-                    if !session.game.documents(at: node.id).isEmpty { Image(systemName: "doc.text").font(.system(size: 10)) }
+                    if hasPapers { Image(systemName: "doc.text").font(.system(size: 10)) }
                     if hasLoot { Image(systemName: "bag.fill").font(.system(size: 10)).foregroundStyle(Theme.amber) }
                 }
                 if let note { Text(note).font(Theme.small).foregroundStyle(Theme.text) }
@@ -177,9 +193,9 @@ private struct NodeLabel: View {
 
     /// Close enough to keep labels apart. Leaves out the note, or pointing at a node would push the others around.
     var roughSize: CGSize {
-        let signs = [symbol != nil, lock > 1, hasLoot, !session.game.documents(at: node.id).isEmpty].count { $0 }
+        let signs = [symbol != nil, lock > 1, hasLoot, hasPapers, insight == .glimpsed].count { $0 }
         let running = session.state.run?.running.filter { $0.node == node.id } ?? []
-        let width = max(CGFloat(node.name.count) * 7.3 + CGFloat(signs) * 17, running.map { CGFloat(progress(of: $0).count) * 6.5 }.max() ?? 0)
+        let width = max(CGFloat(name.count) * 7.3 + CGFloat(signs) * 17, running.map { CGFloat(progress(of: $0).count) * 6.5 }.max() ?? 0)
         return CGSize(width: width + 16, height: 23 + CGFloat(running.count) * 15)
     }
 
@@ -191,18 +207,22 @@ private struct NodeLabel: View {
 
     /// Only once you have seen it.
     private var hasLoot: Bool { session.game.knownLoot.contains { $0.node == node.id } }
-    private var lock: Int { session.state.run?.locks[node.id] ?? 0 }
+    private var lock: Int { session.game.lock(of: node.id) }
+    private var insight: Insight { session.game.insight(node.id) }
+    /// Where nobody has been there is only an address.
+    private var name: String { insight == .glimpsed ? session.scenario.addresses[node.id] ?? "" : node.name }
+    private var hasPapers: Bool { insight == .surveyed && !session.game.documents(at: node.id).isEmpty }
 
     private var symbol: String? {
         if session.state.run?.position == node.id { return "location.fill" }
         if lock > 0 { return "lock.fill" }
-        if node.exitClosesAfter != nil { return session.game.exitIsOpen(node.id) ? "door.left.hand.open" : "door.left.hand.closed" }
+        if node.exitClosesAfter != nil, insight >= .named { return session.game.exitIsOpen(node.id) ? "door.left.hand.open" : "door.left.hand.closed" }
         return nil
     }
 
     /// The price of what a click would do.
     private var note: String? {
-        if let ticks = session.game.ticksUntilClosed(node.id) { return "closes in \(ticks)" }
+        if insight >= .named, let ticks = session.game.ticksUntilClosed(node.id) { return "closes in \(ticks)" }
         guard session.focus == node.id, session.targets.contains(node.id) else { return nil }
         guard let program = session.armed.flatMap(session.game.program) else {
             let lost = session.game.stopped(byMovingTo: node.id).map(\.program.name)
@@ -213,6 +233,7 @@ private struct NodeLabel: View {
         let noise = "+\(times)\(plan.noise)% noise" + (plan.dependsOnBadge ? ", if the badge holds" : "")
             + (plan.isCovered ? ", not heard" : plan.noise >= Balance.audibleNoise ? ", ICE can hear it" : "")
         let ticks = "\(plan.time) \(plan.time == 1 ? "tick" : "ticks")"
+        if program.payload == .surveyor, program.delivery == .delayed { return "\(ticks), then it stays, \(noise)" }
         guard program.payload == .lull else { return "\(ticks), \(noise)" }
         return program.delivery == .delayed ? "waits for ICE, \(noise)" : "quiet for \(ticks), \(noise)"
     }
@@ -223,14 +244,34 @@ private struct NodeLabel: View {
     }
 
     private var spoken: String {
-        var words = [node.name]
+        var words = [insight == .glimpsed ? "Unknown place \(name)" : name]
+        if insight == .named { words.append("you have only read about it") }
         if session.state.run?.position == node.id { words.append("you are here") }
         if lock > 0 { words.append("locked, \(lock)") }
-        if node.exitClosesAfter != nil { words.append(session.game.exitIsOpen(node.id) ? "exit" : "closed exit") }
-        if !session.game.documents(at: node.id).isEmpty { words.append("has files") }
+        if node.exitClosesAfter != nil, insight >= .named { words.append(session.game.exitIsOpen(node.id) ? "exit" : "closed exit") }
+        if hasPapers { words.append("has files") }
         if hasLoot { words.append("has something that sells") }
         if session.targets.contains(node.id) { words.append(session.armed == nil ? "can go there" : "in reach") }
         return words.joined(separator: ", ")
+    }
+}
+
+/// Something that you hear but don't see.
+private struct RumourLabel: View {
+    let session: Session
+    let ice: Ice
+    let count: Int
+
+    var body: some View {
+        if let bearing = session.game.bearing(of: ice) {
+            Text((bearing.isBeyond ? "something, further on" : "something moves") + (count > 1 ? " ×\(count)" : "")).font(.system(size: 10.5, design: .monospaced))
+                .foregroundStyle(Theme.amber)
+                .padding(.horizontal, 6).padding(.vertical, 3)
+                .background(Theme.background.opacity(0.75))
+                .fixedSize()
+                .allowsHitTesting(false)
+                .accessibilityLabel("\(count > 1 ? "\(count) things move" : "Something moves") \(bearing.isBeyond ? "beyond" : "at") \(session.name(bearing.node))")
+        }
     }
 }
 
@@ -293,6 +334,9 @@ private struct KeyCatcher: NSViewRepresentable {
                     session.scene.zoom(Float(exp(-event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.004 : 0.06))))
                     return event
                 }
+                if session.isTyping, session.shownPhase == .run, event.window?.firstResponder is NSTextView,
+                   event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+                   let key = Self.key(event), session.pressWhileTyping(key) { return nil }
                 guard !(event.window?.firstResponder is NSTextView),
                       event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
                       let key = Self.key(event), session.press(key) else { return event }
@@ -314,6 +358,7 @@ private struct KeyCatcher: NSViewRepresentable {
             case 36, 76: .return
             case 53: .escape
             case 49: .space
+            case 48: .tab
             default: event.charactersIgnoringModifiers?.lowercased().first.map { KeyEquivalent($0) }
             }
         }

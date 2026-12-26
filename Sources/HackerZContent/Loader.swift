@@ -23,10 +23,18 @@ public enum Contract {
 
     /// The small jobs, the easiest first. You bring your own memories to them.
     public static func jobs(memories: [Scenario.Memory]) throws -> [Scenario] {
-        guard let folder = resource("Jobs") else { throw ContentError.missing("Jobs") }
+        try all(in: "Jobs", memories).sorted { ($0.terms?.needs ?? 0) < ($1.terms?.needs ?? 0) }
+    }
+
+    /// Houses that nobody pays you to enter. There is something to find out in each of them.
+    public static func leads(memories: [Scenario.Memory]) throws -> [Scenario] {
+        try all(in: "Leads", memories).sorted { ($0.inquiry?.fromDay ?? 0) < ($1.inquiry?.fromDay ?? 0) }
+    }
+
+    private static func all(in name: String, _ memories: [Scenario.Memory]) throws -> [Scenario] {
+        guard let folder = resource(name) else { throw ContentError.missing(name) }
         return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
             .map { try load($0, $0.lastPathComponent) { $0.memories = memories } }
-            .sorted { ($0.terms?.needs ?? 0) < ($1.terms?.needs ?? 0) }
     }
 
     /// The job the tutorial takes place in. You bring the memories you have in the real one.
@@ -75,7 +83,8 @@ public enum Contract {
         }
         return try .init(id: id, title: field("title"), sender: field("from"), place: field("place"),
                          fromDay: day("from-day") ?? 1, untilDay: day("until-day"),
-                         body: lines[(end + 1)...].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
+                         body: lines[(end + 1)...].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines),
+                         mentions: (header["mentions"] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
     }
 
     /// `Bundle.module` stops the app if the bundle is not where the build left it, so look for it by hand.

@@ -35,7 +35,7 @@ public struct Game: Sendable {
         if let reason = objection(to: action) { return [.refused(reason)] }
         var events: [Event] = []
         switch action {
-        case .read(let id): state.read.insert(id)
+        case .read(let id): read(id)
         case .build(let payload, let mask, let delivery):
             state.deck.append(Program(id: takeProgramID(), payload, mask, delivery))
         case .rebuild(let id, let payload, let mask, let delivery):
@@ -44,6 +44,8 @@ public struct Game: Sendable {
         case .wear(let id): state.badge = id
         case .choose(let job): choose(job)
         case .buy(let ware): buy(ware, &events)
+        case .play(let difficulty): state.difficulty = difficulty
+        case .tell(let listener, let words): tell(listener, words, &events)
         case .sleep: startNewDay(&events)
         case .jackIn: jackIn(&events)
         case .move(let node): move(to: node, &events)
@@ -75,8 +77,10 @@ public struct Game: Sendable {
         scenario.memories.contains { $0.perk == perk && state.memories.contains($0.id) }
     }
 
-    /// Nobody offers a job to someone they have never heard of.
-    public func isOffered(_ job: Scenario) -> Bool { state.career.reputation >= job.terms?.needs ?? 0 }
+    /// Nobody offers a job to someone they have never heard of. And some things have not happened yet.
+    public func isOffered(_ job: Scenario) -> Bool {
+        state.career.reputation >= job.terms?.needs ?? 0 && state.day >= job.inquiry?.fromDay ?? 1
+    }
     public func isDone(_ job: Scenario) -> Bool { state.career.done[job.id] != nil }
 
     /// Texts from every job, not only from this one.
@@ -122,7 +126,11 @@ public struct Game: Sendable {
         }
     }
 
-    public func holdsRecord(_ node: NodeID) -> Bool { node == scenario.recordNode && state.run?.hasRecord == false && !isDone(scenario) }
+    public func holdsRecord(_ node: NodeID) -> Bool {
+        guard node == scenario.recordNode, state.run?.hasRecord == false else { return false }
+        // Whoever has guessed right may still want to read it.
+        return scenario.inquiry == nil ? !isDone(scenario) : !state.library.contains(scenario.recordDocument)
+    }
 
     /// What is worth money at a node. If a dead copy has it, you find it there and not here.
     public func loot(at node: NodeID) -> [Scenario.Loot] {
@@ -131,12 +139,16 @@ public struct Game: Sendable {
 
     /// Loot in places you have been to, now or on an earlier run.
     public var knownLoot: [Scenario.Loot] {
-        scenario.loot.filter { isThere($0) && (state.run?.visited.contains($0.node) == true || state.career.places.contains(place($0.node))) }
+        scenario.loot.filter { isThere($0) && (state.run?.visited.contains($0.node) == true || hasSeen($0, in: scenario)) }
     }
 
     /// Loot you have seen in this house and left there.
     public func knownLoot(in job: Scenario) -> [Scenario.Loot] {
-        job.loot.filter { isThere($0) && state.career.places.contains(job.id + "/" + $0.node) }
+        job.loot.filter { isThere($0) && hasSeen($0, in: job) }
+    }
+
+    private func hasSeen(_ loot: Scenario.Loot, in job: Scenario) -> Bool {
+        job.isDark ? insight(loot.node, in: job) == .surveyed : state.career.places.contains(job.id + "/" + loot.node)
     }
 
     private func isThere(_ loot: Scenario.Loot) -> Bool {
@@ -210,10 +222,13 @@ public struct Game: Sendable {
             return knownIdentities.contains { $0.id == id } ? nil : "You know nobody by that name."
         case .choose(let id):
             guard state.phase == .desk else { return "Not from here." }
-            guard let job = world.scenario(id) else { return "Nobody knows about that job." }
+            guard let job = world.scenario(id), job.inquiry == nil || isOffered(job) else { return "Nobody knows about that job." }
             guard isOffered(job) else { return "Nobody asks you yet. Takes \(job.terms?.needs ?? 0) reputation." }
             return state.job == id ? "That is where you are going." : nil
         case .buy(let ware): return objectionToBuy(ware)
+        // The tutorial counts along, so it only knows one.
+        case .play: return scenario.isPractice ? "The tutorial is the same for everybody." : nil
+        case .tell(let listener, let words): return objectionToTell(listener, words)
         case .sleep, .jackIn:
             return state.phase == .desk ? nil : "Not from here."
         case .move(let node): return objectionToMove(node)
@@ -251,7 +266,8 @@ public struct Game: Sendable {
         case .desk:
             all = [.sleep, .jackIn] + knownIdentities.map { .wear($0.id) } + Ware.allCases.map { .buy($0) }
             all += [.choose(nil)] + world.jobs.map { .choose($0.id) }
-            for payload in Payload.allCases { for mask in Mask.allCases { for delivery in Delivery.allCases {
+            // Without a dark network, a Surveyor is only dead weight.
+            for payload in Payload.allCases where payload != .surveyor || world.all.contains(where: \.isDark) { for mask in Mask.allCases { for delivery in Delivery.allCases {
                 all.append(.build(payload, mask, delivery))
             } } }
         case .run:
@@ -290,22 +306,25 @@ public struct Game: Sendable {
         var ahead = self
         var all: [Upcoming] = []
         let holding = Set(run.running.filter { $0.stage == .holding }.map(\.id))
-        var idle = Set(run.ice.filter { !$0.isAwake }.map(\.id))
+        // In the dark this is only about those you see right now.
+        let inSight = Set(run.ice.filter { sense($0) == .seen }.map(\.id))
+        var idle = Set(run.ice.filter { !$0.isAwake && inSight.contains($0.id) }.map(\.id))
         var isDisturbed = false
         for tick in 1...ticks where ahead.state.phase == .run {
             let seesIce = has(.foresight) && tick <= Balance.foresight
             for event in ahead.apply(.wait) {
                 let isShown: Bool
                 switch event {
-                case .lockWeakened, .unlocked, .recordTaken, .fizzled, .exitClosed: isShown = true
+                case .lockWeakened, .unlocked, .recordTaken, .fizzled, .surveyed: isShown = true
+                case .exitClosed(let node): isShown = insight(node) >= .named
                 case .fired(let program, _): isShown = program.payload == .leech
                 // A trap that ends, or a sentry that is done reporting, means ICE was there before.
                 case .faded(let program, _): isShown = holding.contains(program.id) || seesIce
-                case .iceWoke(let id): isShown = idle.remove(id) != nil || seesIce
+                case .iceWoke(let id): isShown = idle.remove(id) != nil || seesIce && inSight.contains(id)
                 case .lockdown: isShown = !isDisturbed || seesIce
-                case .iceMoved, .flatlined: isShown = seesIce
-                case .caught:
-                    isShown = seesIce
+                case .iceMoved(let id, _, _), .flatlined(let id, _): isShown = seesIce && inSight.contains(id)
+                case .caught(let id):
+                    isShown = seesIce && inSight.contains(id)
                     isDisturbed = true
                 default: isShown = false
                 }
@@ -322,7 +341,30 @@ public struct Game: Sendable {
         return state.nextProgram
     }
 
-    private mutating func startNewDay(_ events: inout [Event]) {
+    /// Reading a paper about a place puts it on the map.
+    private mutating func read(_ id: String) {
+        guard state.read.insert(id).inserted else { return }
+        for job in world.all where job.isDark {
+            for node in job.document(id)?.mentions ?? [] { state.chart.named.insert(job.id + "/" + node) }
+        }
+    }
+
+    private mutating func tell(_ listener: String, _ words: [String: String], _ events: inout [Event]) {
+        state.reports.append(Report(job: scenario.id, listener: listener, words: words, day: state.day))
+        events.append(.told(listener))
+        // Nobody says so, but that was it.
+        if scenario.inquiry?.isTrue(words) == true { state.career.done[scenario.id] = state.career.done[scenario.id] ?? state.day }
+    }
+
+    /// `payday` is what the night has brought already.
+    private mutating func startNewDay(_ events: inout [Event], with payday: Payday = Payday()) {
+        var payday = payday
+        let tips = settle(state.day)
+        payday.tips += tips.tips
+        payday.fame += tips.fame
+        state.career.credits += payday.credits
+        state.career.reputation += payday.reputation
+        if !payday.isNothing { events.append(.paid(payday)) }
         state.day += 1
         state.phase = .desk
         state.run = nil
@@ -372,10 +414,16 @@ public struct Game: Sendable {
         state.phase = .run
         state.runs += 1
         events.append(.jackedIn(scenario.start))
+        survey(scenario.start, &events)
         pickUp(&events)
     }
 
     // MARK: Inside
+
+    private mutating func survey(_ node: NodeID, _ events: inout [Event]) {
+        guard isDark, state.chart.surveyed.insert(place(node)).inserted else { return }
+        events.append(.surveyed(node))
+    }
 
     private func objectionToMove(_ node: NodeID) -> String? {
         guard let run = state.run, state.phase == .run else { return "Not from here." }
@@ -393,7 +441,9 @@ public struct Game: Sendable {
         if let part = program.parts.first(where: { state.familiarity($0) == .blocked }) {
             return "The ICE blocks everything with \(part.word) in it."
         }
-        guard scenario.hops(from: run.position, to: node) <= reach(of: program, at: node) else { return "Out of reach." }
+        let distance = scenario.hops(from: run.position, to: node), insight = insight(node)
+        guard distance <= reach(of: program, at: node) else { return "Out of reach." }
+        guard insight > .none else { return "You know of no such place." }
         if program.mask == .mirror {
             guard let badge = state.badge else { return "Mirror needs a badge. Set one at the desk." }
             guard scenario.identities.contains(where: { $0.id == badge }) else { return "Nobody here knows that badge." }
@@ -402,6 +452,8 @@ public struct Game: Sendable {
         let locked = (run.locks[node] ?? 0) > 0
         let others = run.running.filter { $0.node == node }
         let reason: String? = switch program.payload {
+        // A lock can be seen from next door.
+        case .breaker where insight < .surveyed && distance > 1, .leech where insight < .surveyed: "You can't tell what is there."
         case .breaker: locked ? nil : "Nothing to break there."
         case .leech:
             if locked { run.isBreaking(node) ? nil : "Locked." }
@@ -410,6 +462,10 @@ public struct Game: Sendable {
             if program.delivery == .delayed || run.ice.contains(where: { $0.position == node && $0.isAwake }) { nil }
             // A Lull also covers up what your own programs are doing.
             else { others.contains { $0.stage != .holding && $0.program.payload != .lull } ? nil : "Nothing there to quiet." }
+        case .surveyor:
+            if !isDark { "You know your way around here." }
+            // A planted one stays and watches.
+            else { insight < .surveyed || program.delivery == .delayed ? nil : "You know that place." }
         }
         if let reason { return reason }
         if others.contains(where: { $0.program.payload == program.payload }) { return "One \(program.payload.rawValue) is enough there." }
@@ -428,6 +484,7 @@ public struct Game: Sendable {
         state.run?.position = node
         state.run?.visited.insert(node)
         events.append(.moved(from: from, to: node))
+        survey(node, &events)
         checkContact(&events)
         if state.phase == .run { pickUp(&events) }
         for item in stopped(byMovingTo: node) { stop(item.id, &events) }
@@ -458,7 +515,7 @@ public struct Game: Sendable {
         guard let here = state.run?.position else { return }
         pass(Balance.browseTime, &events)
         guard state.phase == .run else { return }
-        make(noise: Balance.browseNoise, at: here, &events)
+        make(noise: browseNoise, at: here, &events)
         add(documents(at: here).map(\.id), &events)
         checkTrace(&events)
     }
@@ -470,7 +527,7 @@ public struct Game: Sendable {
             events.append(.unlocked(vault))
         } else {
             events.append(.phraseRejected)
-            make(noise: Balance.wrongPhraseNoise, at: vault, &events)
+            make(noise: loudness(Double(Balance.wrongPhraseNoise)), at: vault, &events)
         }
         pass(1, &events)
     }
@@ -479,22 +536,25 @@ public struct Game: Sendable {
         guard let run = state.run else { return }
         events.append(.jackedOut(run.position, withRecord: run.hasRecord))
         if run.hasRecord { add([scenario.recordDocument], &events) }
-        cashIn(run, &events)
-        if run.hasRecord, scenario.terms == nil {
+        let payday = cashIn(run)
+        if run.hasRecord, scenario.terms == nil, scenario.inquiry == nil {
+            state.career.credits += payday.credits
+            state.career.reputation += payday.reputation
+            if !payday.isNothing { events.append(.paid(payday)) }
             state.escape = Escape(exit: run.position, ticks: run.tick, trace: run.trace)
             state.run = nil
             state.phase = .verdict
         } else {
             // What is done is done. Back to what this is all about.
-            if run.hasRecord { choose(nil) }
-            startNewDay(&events)
+            if run.hasRecord, scenario.inquiry == nil { choose(nil) }
+            startNewDay(&events, with: payday)
         }
     }
 
     /// You are out, so now it is yours: the pay, the haul, and what people say about you.
-    private mutating func cashIn(_ run: Run, _ events: inout [Event]) {
-        guard !scenario.isPractice else { return }
+    private mutating func cashIn(_ run: Run) -> Payday {
         var payday = Payday()
+        guard !scenario.isPractice else { return payday }
         if run.hasRecord, let terms = scenario.terms {
             payday.job = scenario.id
             payday.pay = terms.credits
@@ -505,9 +565,7 @@ public struct Game: Sendable {
         payday.haul = worth(run.haul.loot)
         state.career.sold.formUnion(run.haul.loot)
         for node in run.visited where state.career.places.insert(place(node)).inserted { payday.places += Balance.reputationPerPlace }
-        state.career.credits += payday.credits
-        state.career.reputation += payday.reputation
-        if !payday.isNothing { events.append(.paid(payday)) }
+        return payday
     }
 
     // MARK: Programs
@@ -520,7 +578,7 @@ public struct Game: Sendable {
         if program.mask == .drift { noise *= Balance.driftNoise }
         if mirrored { noise *= badgeHolds ? Balance.mirrorNoise : Balance.badBadgeNoise }
         if program.payload != .lull, state.run?.isQuiet(node) == true { noise *= Balance.coverNoise }
-        return (noise.isFinite ? Int(noise.rounded(.up)) : 0, mirrored)
+        return (noise.isFinite ? loudness(noise) : 0, mirrored)
     }
 
     /// How long a Lull holds a node: as long as the last piece of ICE there sleeps.
@@ -543,6 +601,7 @@ public struct Game: Sendable {
         case .breaker: Double(Balance.breakerWork - (has(.nimble) ? Balance.nimbleSaves : 0))
         case .leech: Double(holdsRecord(node) ? Balance.recordWork : loot(at: node).isEmpty ? Balance.leechWork : Balance.lootWork)
         case .lull: 0.0
+        case .surveyor: Double(Balance.surveyWork)
         }
         if program.mask == .drift { work *= Balance.driftFactor }
         if program.delivery == .relay, program.payload != .lull { work += Double(Balance.relayWork) }
@@ -588,6 +647,7 @@ public struct Game: Sendable {
             guard let index = state.run?.running.firstIndex(where: { $0.id == item.id }) else { continue }
             let isLocked = (state.run!.locks[item.node] ?? 0) > 0
             switch item.stage {
+            case .watching: continue
             case .holding:
                 state.run!.running[index].left -= Running.unit
                 if state.run!.running[index].left <= 0 {
@@ -612,6 +672,7 @@ public struct Game: Sendable {
 
     /// A Breaker or Leech has done its work. A Breaker goes on if there is another lock.
     private mutating func produce(_ item: Running, _ events: inout [Event]) {
+        if item.program.payload == .surveyor { return lookAround(item, &events) }
         let node = item.node
         let locks = state.run?.locks[node] ?? 0
         let isUseful = item.program.payload == .breaker
@@ -638,6 +699,21 @@ public struct Game: Sendable {
         learn(item.program, &events)
         if item.program.payload == .breaker, locks > 1, let index = state.run?.running.firstIndex(where: { $0.id == item.id }) {
             state.run!.running[index].left += item.work
+        } else {
+            remove(item.id)
+        }
+    }
+
+    /// A Surveyor has seen it all. A planted one stays, to see who comes by.
+    private mutating func lookAround(_ item: Running, _ events: inout [Event]) {
+        let stays = item.program.delivery == .delayed
+        guard stays || insight(item.node) < .surveyed, state.familiarity(item.program) != .blocked else { return fizzle(item, &events) }
+        announce(item.program, at: item.node, &events)
+        survey(item.node, &events)
+        learn(item.program, &events)
+        if stays, let index = state.run?.running.firstIndex(where: { $0.id == item.id }) {
+            state.run!.running[index].stage = .watching
+            state.run!.running[index].left = item.work
         } else {
             remove(item.id)
         }
@@ -690,7 +766,7 @@ public struct Game: Sendable {
 
     /// Whether this tick adds to the trace all by itself.
     public func leavesTrace(_ tick: Int) -> Bool {
-        tick.isMultiple(of: Balance.ticksPerTrace) && !(has(.coldHands) && tick <= 8)
+        tick.isMultiple(of: state.difficulty.ticksPerTrace) && !(has(.coldHands) && tick <= 8)
     }
 
     private mutating func tick(_ events: inout [Event]) {
@@ -781,7 +857,7 @@ public struct Game: Sendable {
             }
             events.append(.caught(by: ice.id))
             state.run!.haul.wasSeen = true
-            state.run!.trace += Balance.sentryContactNoise
+            state.run!.trace += contactNoise
             state.run!.ice[index].idleTicks = Balance.sentryReportTicks
             state.run!.ice[index].isReporting = true
             state.run!.ice[index].mode = .patrol

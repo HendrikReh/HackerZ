@@ -3,7 +3,8 @@
 **[Project page](https://hendrikreh.github.io/HackerZ/)** · **[Player’s guide](https://hendrikreh.github.io/HackerZ/guide.html)** · **[Help](https://hendrikreh.github.io/HackerZ/help.html)**
 
 A cyberpunk hacking game for the Mac. You are Z, the last of 26 copies of the same person.
-This is a prototype: one big break-in, **Record 026**, from contract to escape, three smaller jobs, and a shop to spend what they bring in.
+This is a prototype: one big break-in, **Record 026**, from contract to escape, three smaller jobs, a shop to spend what they bring in,
+and **Vesper Nine**, a network nobody pays you for and nobody has a map of.
 
 ## Play
 
@@ -16,6 +17,17 @@ builds `dist/HackerZ.app`. Double-click it. Needs macOS 27 and Xcode 27.
 New here? Take the **Tutorial** on the start screen: a small practice job with Marrow, who tells you out loud what to do and why.
 Your real game waits as it is, and every step can be taken back.
 
+Everything starts at your desk. Click what you want to use, or lean over with `←` and `→`. `Esc` sits back.
+
+| At the desk | |
+|---|---|
+| Left screen | mail and papers, jobs, the news |
+| Right screen | the workbench, your case book, the shop |
+| Large screen | where the next run goes. **Enter**, or `⌘↩` from anywhere, takes you through it. Any key skips the flight |
+| Notebook | what to do next, and what you have found out |
+| Deck | your machine, and what the shop has for it |
+| Lamp | sleep a day |
+
 | Inside the network | |
 |---|---|
 | Go somewhere | click a node, or arrow keys and Return |
@@ -26,6 +38,7 @@ Your real game waits as it is, and every step can be taken back.
 | Wait one tick | Space |
 | Wait until something happens | `W` |
 | Leave through an exit | `J` |
+| Type commands instead | `T`, then `help` |
 | Look around | drag, scroll or pinch, `C` goes back |
 | Move a widget | drag its heading |
 | Hide and show widgets | the Widgets menu, `H` clears the view |
@@ -35,9 +48,16 @@ and it is yours once you are out. If you die, it stays with your body until the 
 Credits buy disk space, cores, memory and a few programs that take no disk space. None of it makes you quieter.
 Reputation opens new jobs and better shelves in the shop. The machine, the credits and the reputation outlive you, programs don't.
 
+In a dark network you see only what you have seen yourself. A **Surveyor** looks into a place before you go there, ICE is only a noise until it is close,
+and the map you draw stays with you, even if you die. What you read ends up in the case book on your desk. Once you know what happened, tell somebody.
+Who you tell, and whether you were right, turns out the next morning.
+
 Your deck talks to you during a run: what comes close, how the trace stands, where the way out is. Everything it says is on the screen too.
 The clinic has a voice of its own. As long as it is silent, nobody has noticed you.
-The Sound menu has five speakers for your deck, text without speech, and the off switch for everybody.
+Five speakers can lend it their voice, or it only writes.
+
+**Settings** (`⌘,`) has the volume of effects and voices, the difficulty, which you can change at any time, and the size of the window: as large as on a Mac
+or an Apple display from 14 to 38 inches, or the whole screen. If the system reduces motion, so does the game, and you change places without flying.
 
 The game saves after every move in `~/Library/Application Support/HackerZ/save.json`. `widgets.json` next to it remembers your widgets,
 and `endings.json` the endings you have seen. File > Start Screen takes you back to the beginning without losing anything.
@@ -50,6 +70,9 @@ The game asks before it closes. Only the tutorial has to start over after that.
 - **Small jobs:** one folder each in `Sources/HackerZContent/Jobs`, made like Record 026. The game finds them by itself.
   `terms` in `scenario.json` says what a job pays and how much reputation it needs, `loot` what else is worth taking.
   Names of jobs, texts and loot have to be unique in the whole game.
+- **Networks in the dark:** one folder each in `Sources/HackerZContent/Leads`. `inquiry` in `scenario.json` has the facts, the statement with its gaps
+  and the people who listen. The rules are in `Darkness.swift` and `Inquiry.swift` in `Sources/HackerZCore`, the commands of the terminal in `Shell.swift`.
+- **What to do next:** `Agenda.swift` in `Sources/HackerZContent`. The notebook and the line below the desk follow it.
 - **Shop:** prices, sizes and who may buy what are in `Sources/HackerZCore/Shop.swift`, the ranks in `Career.swift` next to it.
 - **Tutorial:** the practice job is in `Sources/HackerZContent/Practice`, and what Marrow says in `Lesson.swift` next to it.
   A lesson knows what lights up and when it is done. The tests play through all of them.
@@ -68,8 +91,15 @@ The game asks before it closes. Only the tutorial has to start over after that.
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P blender/export_models.py
   ```
 
-  Colours come from object names: `edge…` glows in the colour of its state, `spin…` glows and turns, `core…` is dark, `light…` is white.
-- **Difficulty:** the numbers in `Balance` in `Sources/HackerZCore/Program.swift`.
+  Colours come from object names: `edge…` and `pane…` glow in the colour of their state, `spin…` glows and turns, `core…` is dark metal,
+  `warm…` is lamplight, `beacon…` is red, `light…` is white. `create_models.py` made them. It keeps every `.blend` that is there, so delete one to make it again.
+  The surfaces come from `create_textures.py`.
+- **Sky, water and mood:** `Look.swift` in `Sources/HackerZ/Matrix` has one entry for each network. `GlowShader.swift` next to it paints the water, the haze,
+  the glow and the room.
+- **Your room:** `blender/create_flat.py` builds it and takes one photograph for every light: the lamp, the screens, the city and the neon signs.
+  The game puts them onto a plain shape of the desk, so that you can move in it. The large screen is a hole with the network behind it.
+  All of it takes about four minutes, `-- preview` makes one small picture, `-- shape` only the shape. Then export `flat` as above.
+- **Difficulty:** the numbers in `Balance` in `Sources/HackerZCore/Program.swift`, and what the levels change in `Difficulty.swift` next to it.
 - **Project page:** the folder `pages`. Every push to `master` that changes it publishes it. The guide and the small workbench in `site.js`
   repeat numbers from `Balance`, the shop and the jobs, so change them together. Keep it free of solutions.
 
@@ -81,18 +111,19 @@ scripts/check-local.sh
 
 builds everything, runs the tests and lets a scripted player try Record 026 many times:
 quiet play must win, loud play must win narrowly, the same trick twice must fail, and nobody may get stuck.
-It also does every small job, fetches everything that sells, and plays a whole career, which must never buy out the shop.
-`hackerz-sim --loot premiums` tries a single piece, for when you move things around.
+It also does every small job, solves every dark network, fetches everything that sells, and plays a whole career, which must never buy out the shop.
+Then it does the most important parts again on the other two difficulties.
+`hackerz-sim --loot premiums` tries a single piece, for when you move things around. `--leads`, `--career` and `--difficulty` run only that part.
 
-`HackerZ --demo quiet` (or `loud`, `doomed`) plays by itself. `--save file.json` uses another save file.
+`HackerZ --demo quiet` (or `loud`, `doomed`) plays by itself. `--save file.json` uses another save file, `--window 1240x740` starts with another size.
 
 ## Parts
 
 | | |
 |---|---|
 | `HackerZCore` | the rules, without any interface |
-| `HackerZContent` | Record 026, the small jobs, the tutorial and the scripted players |
-| `HackerZ` | the app: desk, matrix, story, sound |
+| `HackerZContent` | Record 026, the small jobs, Vesper Nine, the tutorial and the scripted players |
+| `HackerZ` | the app: home, desk, matrix, story, sound |
 | `hackerz-sim` | the balance check |
 
 ## Licence

@@ -3,7 +3,8 @@ import HackerZCore
 /// The voice of your deck. Watches a run and decides what is worth saying.
 ///
 /// It never knows more than the screen shows: what is coming is only what the Next Ticks widget lists,
-/// so it stops seeing the ICE's next steps when you forget how to.
+/// so it stops seeing the ICE's next steps when you forget how to. In the dark it hears what you hear,
+/// and it does not know the names of places you have not found.
 public struct Adviser: Sendable {
     public enum Weight: Int, Comparable, Sendable {
         /// Good to know. Can wait, or be left out.
@@ -57,7 +58,7 @@ public struct Adviser: Sendable {
 
         if events.contains(where: { if case .recordTaken = $0 { true } else { false } }) { owesPraise = true }
         let book = Phrasebook(game.scenario), wayOut = Self.wayOut(game, run, book)
-        var lines = happened(events, book, wayOut)
+        var lines = happened(events, game, book, wayOut)
         if owesPraise { lines.append(Line(.warning, "record", Phrasebook.taken, wayOut)) }
         lines += ahead(game, run, book, wayOut)
         lines += [callTrace(run, book, wayOut)].compactMap { $0 }
@@ -85,17 +86,17 @@ public struct Adviser: Sendable {
 
     // MARK: What just happened
 
-    private func happened(_ events: [Event], _ book: Phrasebook, _ wayOut: String) -> [Line] {
+    private func happened(_ events: [Event], _ game: Game, _ book: Phrasebook, _ wayOut: String) -> [Line] {
         events.compactMap { event -> Line? in
             switch event {
             case .lockdown: Line(.danger, "lockdown", book.lockdown(), wayOut)
             case .caught(let id): Line(.danger, "caught", book.caught(id))
             case .badgeFlagged: Line(.warning, "badge", Phrasebook.badgeBurnt)
             case .phraseRejected: Line(.warning, "phrase", Phrasebook.wrongPhrase)
-            case .iceHeard(let id, let node): Line(.warning, "heard", book.heard(id, node))
+            case .iceHeard(let id, let node): Line(.warning, "heard", Self.isSeen(id, game) ? book.heard(id, node) : Phrasebook.stranger)
             case .learned(let part, let level): book.learned(part, level).map { Line(level == .noted ? .advice : .warning, "learned \(part.rawValue)", $0) }
             case .echoReached: Line(.advice, "echo", Phrasebook.echo)
-            case .exitClosed(let node): Line(.warning, "closed \(node)", book.hasClosed(node), wayOut)
+            case .exitClosed(let node) where game.insight(node) >= .named: Line(.warning, "closed \(node)", book.hasClosed(node), wayOut)
             default: nil
             }
         }
@@ -115,7 +116,13 @@ public struct Adviser: Sendable {
             default: break
             }
         }
-        for ice in run.ice {
+        for ice in run.ice where game.sense(ice) == .heard {
+            let distance = game.scenario.hops(from: ice.position, to: run.position)
+            if ice.mode == .hunt, distance <= 2 { lines.append(Line(.danger, "hunt", distance <= 1 ? Phrasebook.huntedClosely : Phrasebook.hunted)) }
+            else if distance <= 1 { lines.append(Line(.warning, "near something", Phrasebook.nextDoor)) }
+            else { lines.append(Line(.advice, "footsteps", Phrasebook.footsteps)) }
+        }
+        for ice in run.ice where game.sense(ice) == .seen {
             let distance = game.scenario.hops(from: ice.position, to: run.position)
             if distance == 0, ice.idleTicks == 1 {
                 lines.append(Line(.danger, "contact \(ice.id)", book.returns(ice.id)))
@@ -161,33 +168,45 @@ public struct Adviser: Sendable {
         if run.tick == 0 {
             if let echo = game.echo {
                 lines.append(Line(.advice, "start", book.startWithEcho(echo.node)))
+            } else if game.isDark {
+                lines.append(Line(.advice, "start", Phrasebook.startDark))
             } else if !has(.leech) {
                 lines.append(Line(.advice, "start", Phrasebook.startUnarmed))
             } else {
                 lines.append(Line(.advice, "start", book.start(run.ice.count { $0.kind == .sentry }), Phrasebook.watching))
             }
         }
+        // For as long as you have hardly seen anything of it.
+        if game.isDark, has(.surveyor), game.scenario.nodes.count(where: { game.insight($0.id) == .surveyed }) <= 4,
+           game.scenario.neighbors(of: here).contains(where: { game.insight($0) < .surveyed }) {
+            lines.append(Line(.advice, "survey", Phrasebook.survey))
+        }
         // The basics, for as long as they may still be new.
         guard game.state.runs <= 2 else { return lines }
         if !game.documents(at: here).isEmpty { lines.append(Line(.advice, "files", Phrasebook.files)) }
         if has(.leech), !game.loot(at: here).isEmpty { lines.append(Line(.advice, "loot", Phrasebook.loot)) }
         if (run.locks[vault] ?? 0) > 0, game.objection(to: .say("")) == nil {
-            lines.append(Line(.advice, "vault", book.vault()))
+            lines.append(Line(.advice, "vault", game.insight(vault) < .named ? Phrasebook.unnamedVault : book.vault()))
         } else if has(.breaker), !run.running.contains(where: { $0.program.payload == .breaker }),
                   let door = game.scenario.neighbors(of: here).first(where: { (run.locks[$0] ?? 0) > 0 }) {
-            lines.append(Line(.advice, "door", book.locked(door)))
+            lines.append(Line(.advice, "door", game.insight(door) < .named ? Phrasebook.lockNextDoor : book.locked(door)))
         }
         return lines
     }
 
+    private static func isSeen(_ ice: String, _ game: Game) -> Bool {
+        game.state.run?.ice.first { $0.id == ice }.map { game.sense($0) == .seen } == true
+    }
+
     // MARK: The way out
 
-    /// The nearest open exit you can walk to right now, in time.
+    /// The nearest open exit you can walk to right now, in time, as far as you know the way.
     static func nearestExit(_ game: Game, _ run: Run) -> (exit: NodeID, steps: Int)? {
         var distance = [run.position: 0], queue = [run.position][...]
         while let current = queue.popFirst() {
             let steps = distance[current]!
-            if game.exitIsOpen(current), (game.ticksUntilClosed(current) ?? .max) > steps { return (current, steps) }
+            if game.exitIsOpen(current), game.insight(current) >= .named, (game.ticksUntilClosed(current) ?? .max) > steps { return (current, steps) }
+            guard game.insight(current) == .surveyed else { continue }
             for next in game.scenario.neighbors(of: current) where distance[next] == nil && (run.locks[next] ?? 0) == 0 {
                 distance[next] = steps + 1
                 queue.append(next)

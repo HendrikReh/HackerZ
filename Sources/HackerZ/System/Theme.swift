@@ -11,6 +11,8 @@ enum Theme {
     static let amber = Color(red: 1, green: 0.72, blue: 0.25)
     static let red = Color(red: 1, green: 0.36, blue: 0.34)
     static let green = Color(red: 0.42, green: 0.95, blue: 0.62)
+    /// What you have found out yourself.
+    static let blue = Color(red: 0.45, green: 0.66, blue: 1)
     static let violet = Color(red: 0.77, green: 0.6, blue: 1)
     /// Belongs to the tutorial alone.
     static let pink = Color(red: 1, green: 0.45, blue: 0.75)
@@ -99,6 +101,7 @@ extension Part {
         case .breaker: "hammer"
         case .leech: "drop"
         case .lull: "moon.zzz"
+        case .surveyor: "scope"
         case .bare: "eye"
         case .mirror: "person.crop.rectangle"
         case .drift: "wind"
@@ -113,6 +116,7 @@ extension Part {
         case .breaker: "Opens locks, one after the other. Hard work for the CPU."
         case .leech: "Copies data. The only way to take anything with you. Can wait behind a Breaker."
         case .lull: "Keeps a node quiet for a while: ICE there sleeps, and nobody hears your programs."
+        case .surveyor: "Looks into a place before you do, where nobody has shown you around. A planted one stays and watches it."
         case .bare: "No mask. Loud, and they learn the payload twice as quickly."
         case .mirror: "Poses as staff. Needs a badge that holds. Useless where staff never go."
         case .drift: "Less than half the noise, half as much work again. Lulls end sooner."
@@ -129,6 +133,7 @@ extension Payload {
         case .breaker: Theme.amber
         case .leech: Theme.green
         case .lull: Theme.violet
+        case .surveyor: Theme.blue
         }
     }
 }

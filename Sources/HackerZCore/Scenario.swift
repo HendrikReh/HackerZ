@@ -140,8 +140,10 @@ public struct Scenario: Codable, Sendable {
         public let fromDay: Int
         public let untilDay: Int?
         public let body: String
+        /// Places it mentions. Whoever reads it knows that they exist.
+        public let mentions: [NodeID]
 
-        public init(id: String, title: String, sender: String, place: String, fromDay: Int, untilDay: Int?, body: String) {
+        public init(id: String, title: String, sender: String, place: String, fromDay: Int, untilDay: Int?, body: String, mentions: [NodeID] = []) {
             self.id = id
             self.title = title
             self.sender = sender
@@ -149,6 +151,7 @@ public struct Scenario: Codable, Sendable {
             self.fromDay = fromDay
             self.untilDay = untilDay
             self.body = body
+            self.mentions = mentions
         }
 
         public func exists(on day: Int) -> Bool { day >= fromDay && day <= (untilDay ?? .max) }
@@ -161,7 +164,11 @@ public struct Scenario: Codable, Sendable {
     private let prize: String?
     /// The tutorial. It ends when you are out, so nobody waits for what you bring.
     private let practice: Bool?
+    /// Nobody has shown you this network. You see what you have found out.
+    private let dark: Bool?
     public let terms: Terms?
+    /// What there is to find out, if nobody pays you to be here.
+    public let inquiry: Inquiry?
     private let valuables: [Loot]?
     public let target: String
     public let start: NodeID
@@ -183,9 +190,25 @@ public struct Scenario: Codable, Sendable {
     public var prizeName: String { prize ?? title }
     public var loot: [Loot] { valuables ?? [] }
     public var isPractice: Bool { practice == true }
+    public var isDark: Bool { dark == true }
+    /// The contract the story is about.
+    public var isMain: Bool { !isPractice && terms == nil && inquiry == nil }
 
     public func node(_ id: NodeID) -> Node? { nodes.first { $0.id == id } }
     public func document(_ id: String) -> Document? { documents.first { $0.id == id } }
+
+    /// Two characters for every place, which say nothing about it. Good enough to point at something you know nothing else of.
+    public var addresses: [NodeID: String] {
+        var taken: Set<UInt8> = [], all: [NodeID: String] = [:]
+        for node in nodes {
+            var value = (id + node.id).utf8.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
+            // Two digits are not many. The next free one will do, and one that starts with a letter is not mistaken for a number.
+            func short() -> UInt8 { UInt8(truncatingIfNeeded: value >> 8) | 0xA0 }
+            while !taken.insert(short()).inserted { value &+= 0x100 }
+            all[node.id] = String(short(), radix: 16, uppercase: true)
+        }
+        return all
+    }
 
     // MARK: Paths
 
@@ -257,7 +280,7 @@ extension Scenario.IceSpec {
 extension Scenario {
     private enum CodingKeys: String, CodingKey {
         case key = "id", valuables = "loot"
-        case title, prize, practice, terms, target, start, recordNode, recordDocument, nodes, edges, ice, vault
+        case title, prize, practice, dark, terms, inquiry, target, start, recordNode, recordDocument, nodes, edges, ice, vault
         case identities, memories, relics, news, endings
     }
 
@@ -299,6 +322,7 @@ extension Scenario {
         for document in documents {
             check(document.place == "inbox" || known.contains(document.place), "Document \(document.id) is nowhere")
             check(!document.body.isEmpty, "Document \(document.id) is empty")
+            for node in document.mentions { check(known.contains(node), "\(document.id) mentions \(node), which does not exist") }
         }
         let texts = Set(documents.map(\.id))
         check(texts.contains(recordDocument), "The record has no text")
@@ -310,14 +334,14 @@ extension Scenario {
         for clue in vault.clues ?? [] { check(texts.contains(clue), "The clue \(clue) has no text") }
         // Without it, whoever is locked in stays there forever.
         check(ice.contains { $0.kind == .black && $0.fromDay <= 1 }, "Nobody comes after a lockdown")
-        let isMain = !isPractice && terms == nil
         check(!isMain || identities.contains(where: \.holds), "No badge holds")
         for day in 1...14 {
             check(vault.phrase(on: day).contains(where: \.isLetter) && vault.phrase(on: day).contains(where: \.isNumber),
                   "No vault phrase on day \(day)")
         }
-        check(terms != nil || news.contains { $0.day == 1 }, "No news on day 1")
+        check(terms != nil || inquiry != nil || news.contains { $0.day == 1 }, "No news on day 1")
         check(!isMain || endings.count >= 2, "Too few endings")
+        if let inquiry { found += inquiry.problems(papers: texts) }
         if let terms {
             check(terms.credits > 0 && terms.reputation > 0 && !terms.aftermath.isEmpty, "The job pays nothing")
             check(documents.contains { $0.place == "inbox" }, "Nobody offers the job")

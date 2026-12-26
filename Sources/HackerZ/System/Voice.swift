@@ -42,7 +42,7 @@ final class Voice {
         }
     }
 
-    static let modeKey = "voice", speakerKey = "speaker"
+    static let modeKey = "voice", speakerKey = "speaker", volumeKey = "voiceVolume"
 
     /// What is being said right now: first by the house, then by your deck.
     private(set) var houseLine: String?
@@ -51,6 +51,8 @@ final class Voice {
     @ObservationIgnored var speaker = Speaker.heart { didSet { if speaker != oldValue { recording = nil } } }
     /// Muted, or another app is in front. The text stays.
     @ObservationIgnored var isSilent = false { didSet { if isSilent { silence() } } }
+    /// From 0 to 1.
+    @ObservationIgnored var volume = 1.0 { didSet { level.outputVolume = Float(volume * volume) } }
     /// Told when it starts and stops talking.
     @ObservationIgnored var onTalking: (Bool) -> Void = { _ in }
 
@@ -69,6 +71,7 @@ final class Voice {
     @ObservationIgnored private let player = AVAudioPlayerNode()
     @ObservationIgnored private let echo = AVAudioUnitDelay()
     @ObservationIgnored private let tone = AVAudioUnitEQ(numberOfBands: 3)
+    @ObservationIgnored private let level = AVAudioMixerNode()
     @ObservationIgnored private var engine: AVAudioEngine?
 
     // MARK: Talking
@@ -176,10 +179,11 @@ final class Voice {
 
     func attach(to engine: AVAudioEngine) throws {
         guard let format = Recording.format else { return }
-        for node in [player, echo, tone] as [AVAudioNode] { engine.attach(node) }
+        for node in [player, echo, tone, level] as [AVAudioNode] { engine.attach(node) }
         try engine.connectNode(player, to: echo, format: format)
         try engine.connectNode(echo, to: tone, format: format)
-        try engine.connectNode(tone, to: engine.mainMixerNode, format: format)
+        try engine.connectNode(tone, to: level, format: format)
+        try engine.connectNode(level, to: engine.mainMixerNode, format: format)
         // A touch of radio: less bass, less brilliance and a very short echo.
         for (band, (type, frequency)) in zip(tone.bands, [(.highPass, 170), (.lowPass, 7500), (.parametric, 2100)] as [(AVAudioUnitEQFilterType, Float)]) {
             band.filterType = type
