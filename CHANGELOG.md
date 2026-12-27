@@ -2,6 +2,15 @@
 
 What is new in HackerZ, for people who play it. No solutions in here.
 
+## Unreleased
+
+### Changed
+
+- **The network uses the free space at the sides.** It is as large as it can be without anything of it getting behind a widget.
+  With all widgets open that shows in a large window. In a smaller one there is nothing free until you close or move one, or clear the view with `H`.
+- **A new About,** with what the game is made with and its license. One button copies what a bug report needs.
+- The 3D view gives the processor less to do while you play. It looks the same.
+
 ## 0.3.1: Quiet while you are away (2026-12-26)
 
 [Release notes and build steps](https://github.com/HendrikReh/HackerZ/releases/tag/v0.3.1)

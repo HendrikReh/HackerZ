@@ -44,6 +44,10 @@ final class MatrixScene {
     /// What stands for a place in the dark as long as you know nothing else of it.
     @ObservationIgnored private var shades: [NodeID: Entity] = [:]
     @ObservationIgnored private var links: [Bridge] = []
+    /// What all ways are made of, and what travels on them. Those that you can take right now are brighter.
+    @ObservationIgnored private var decks: Swarm?
+    @ObservationIgnored private var rails: (usual: Swarm, bright: Swarm)?
+    @ObservationIgnored private var freight: (usual: Swarm, bright: Swarm)?
     /// Moves the water, the clouds and the freight. Stands still for those who want less motion.
     @ObservationIgnored private var time: Float = 0
     /// What is on show of every place. Everything, unless the network is dark.
@@ -54,7 +58,7 @@ final class MatrixScene {
     /// Things that have just turned up grow into place.
     @ObservationIgnored private var growths: [(entity: Entity, size: SIMD3<Float>, onlyInLength: Bool, age: Float)] = []
     /// The space for the network, to find it again when there is more of it.
-    @ObservationIgnored private var room: (size: CGSize, left: CGFloat, right: CGFloat)?
+    @ObservationIgnored private var room: (size: CGSize, left: CGFloat, right: CGFloat, taken: [CGRect]?)?
     /// The height of the tutor's card, which stands in front of the network.
     @ObservationIgnored private var card: CGFloat = 0
     @ObservationIgnored private var ice: [String: Entity] = [:]
@@ -124,9 +128,14 @@ final class MatrixScene {
     /// A way between two places, with whatever is on it.
     private struct Bridge {
         let edge: Scenario.Edge
+        /// Says where it is, how long, and whether it is there at all. What you see of it is a `Swarm`.
         let entity: Entity
-        let rails: [ModelEntity], arrows: [Entity], freight: [ModelEntity]
+        let arrows: [Entity]
         let from, to: SIMD3<Float>
+        /// How many boxes travel on it.
+        let freight: Int
+        /// Whether you can take it right now.
+        var isWay = false
     }
 
     init(_ scenario: Scenario, mood: Glow.Mood, flat: Flat) {
@@ -163,6 +172,7 @@ final class MatrixScene {
         for name in Set(scenario.nodes.map(\.model)).union(["sentry", "black", "echo", "record", "you", "pile"]).union(ofTheDark).union(look.scenery) {
             do { models[name] = try await Entity(contentsOf: folder.appending(path: name + ".usdz")) }
             catch { problem = "Cannot load the model \(name)." }
+            models[name]?.gather()
         }
         await prepareMaterials()
 
@@ -186,6 +196,7 @@ final class MatrixScene {
                 pile.position.y = -1.24
                 pile.scale.y = (position(node.id).y - Self.water + 0.5) / Self.size - 1.24
                 entity.addChild(pile)
+                entity.gather()
             }
             // Right away: without a colour of ours, a model is bright magenta.
             colour(entity, edges: Self.color(of: node), strength: 0.42)
@@ -198,7 +209,10 @@ final class MatrixScene {
             shades[node.id] = shade
             root.addChild(shade)
         }
-        for (index, edge) in scenario.edges.enumerated() { links.append(addBridge(edge, index)) }
+        links = scenario.edges.map(addBridge)
+        addWays()
+        // All of the metal stands still, unless it turns up bit by bit.
+        if !scenario.isDark { root.gather(["core"]) }
         // Nobody has seen anything yet.
         if scenario.isDark { for node in scenario.nodes { reveal(node.id, .none) }; for link in links { show(link, false) } }
         if let marker = copy("you") {
@@ -237,15 +251,11 @@ final class MatrixScene {
     private func copy(_ model: String) -> Entity? {
         guard let entity = models[model]?.clone(recursive: true) else { return nil }
         // Blender's up is not RealityKit's up, and the export keeps the difference inside the model.
-        spinners += parts(of: entity, named: "spin").map { ($0, normalize($0.parent?.convert(direction: [0, 1, 0], from: entity) ?? [0, 1, 0])) }
-        if let metal { for part in parts(of: entity, named: "core") { cover(part, with: metal, mirrors: true) } }
-        for part in parts(of: entity, named: "warm") { cover(part, with: paint(Theme.amber, 0.5)) }
-        for part in parts(of: entity, named: "beacon") { cover(part, with: paint(Theme.red, 0.8)) }
+        spinners += entity.parts(named: "spin").map { ($0, normalize($0.parent?.convert(direction: [0, 1, 0], from: entity) ?? [0, 1, 0])) }
+        if let metal { for part in entity.parts(named: "core") { cover(part, with: metal, mirrors: true) } }
+        for part in entity.parts(named: "warm") { cover(part, with: paint(Theme.amber, 0.5)) }
+        for part in entity.parts(named: "beacon") { cover(part, with: paint(Theme.red, 0.8)) }
         return entity
-    }
-
-    private func parts(of entity: Entity, named prefix: String) -> [Entity] {
-        Array(entity.children).flatMap { $0.name.hasPrefix(prefix) ? [$0] : parts(of: $0, named: prefix) }
     }
 
     /// A thin bar between two points.
@@ -261,20 +271,11 @@ final class MatrixScene {
         beam.scale = [1, 1, length]
     }
 
-    private func addBridge(_ edge: Scenario.Edge, _ index: Int) -> Bridge {
+    private func addBridge(_ edge: Scenario.Edge) -> Bridge {
         let lift = SIMD3<Float>(0, Self.deck - 0.05, 0), start = position(edge.a) + lift, end = position(edge.b) + lift
         let way = normalize(end - start), margin: Float = 1.1 * Self.size
         let from = start + way * margin, to = end - way * margin
         let entity = Entity()
-        func piece(_ size: SIMD3<Float>, at place: SIMD3<Float>, _ material: any RealityKit.Material) -> ModelEntity {
-            let piece = ModelEntity(mesh: .generateBox(size: size), materials: [material])
-            piece.position = place
-            entity.addChild(piece)
-            return piece
-        }
-        let deck = piece([0.46, 0.09, 1], at: .zero, metal ?? paint(Theme.line, 0.1))
-        deck.components.set(ImageBasedLightReceiverComponent(imageBasedLight: shine))
-        let rails = [-1, 1].map { piece([0.05, 0.05, 1], at: [Float($0) * 0.225, 0.045, 0], paint(Self.rail, 0.6)) }
         entity.look(at: to, from: (from + to) / 2, relativeTo: nil)
         entity.scale = [1, 1, distance(from, to)]
         root.addChild(entity)
@@ -286,28 +287,60 @@ final class MatrixScene {
             root.addChild(cone)
             return cone
         }
-        // Freight: small, and never anything that means something.
-        let freight = (0..<max(1, Int(distance(from, to) / 2.4))).map { _ in
-            let box = ModelEntity(mesh: .generateBox(size: [0.17, 0.1, 0.36], cornerRadius: 0.02), materials: [paint(Self.rail, 0.85)])
-            box.look(at: to, from: from, relativeTo: nil)
-            root.addChild(box)
-            return box
+        return Bridge(edge: edge, entity: entity, arrows: arrows,
+                      from: from + [0, 0.13, 0], to: to + [0, 0.13, 0], freight: max(1, Int(distance(from, to) / 2.4)))
+    }
+
+    private func addWays() {
+        func swarm(_ mesh: MeshResource?, _ material: any RealityKit.Material, _ most: Int) -> Swarm? {
+            let swarm = mesh.flatMap { Swarm(of: $0, material, most: most) }
+            swarm.map { root.addChild($0.entity) }
+            return swarm
         }
-        return Bridge(edge: edge, entity: entity, rails: rails, arrows: arrows, freight: freight, from: from + [0, 0.13, 0], to: to + [0, 0.13, 0])
+        func pair(_ mesh: MeshResource?, _ usual: UnlitMaterial, _ bright: UnlitMaterial, _ most: Int) -> (Swarm, Swarm)? {
+            guard let usual = swarm(mesh, usual, most), let bright = swarm(mesh, bright, most) else { return nil }
+            return (usual, bright)
+        }
+        decks = swarm(.generateBox(size: [0.46, 0.09, 1]), metal ?? paint(Theme.line, 0.1), links.count)
+        decks?.entity.components.set(ImageBasedLightReceiverComponent(imageBasedLight: shine))
+        let both = Entity()
+        for side in [-1, 1] as [Float] {
+            let rail = ModelEntity(mesh: .generateBox(size: [0.05, 0.05, 1]), materials: [paint(Self.rail)])
+            rail.name = "edge"
+            rail.position = [side * 0.225, 0.045, 0]
+            both.addChild(rail)
+        }
+        both.gather()
+        rails = pair((both.children.first as? ModelEntity)?.model?.mesh, paint(Self.rail, 0.6), paint(Theme.cyan), links.count)
+        // Freight: small, and never anything that means something.
+        freight = pair(.generateBox(size: [0.17, 0.1, 0.36], cornerRadius: 0.02), paint(Self.rail, 0.85), paint(.white, 0.8), links.reduce(0) { $0 + $1.freight })
+    }
+
+    private func placeWays() {
+        let known = links.filter(\.entity.isEnabled), usual = known.filter { !$0.isWay }, bright = known.filter(\.isWay)
+        decks?.show(known.map(\.entity.transform.matrix))
+        rails?.usual.show(usual.map(\.entity.transform.matrix))
+        rails?.bright.show(bright.map(\.entity.transform.matrix))
     }
 
     /// Where the freight is by now. It comes out of one house and goes into the other.
     private func moveFreight() {
+        guard let freight else { return }
+        var usual: [simd_float4x4] = [], bright: [simd_float4x4] = []
         for (index, link) in links.enumerated() where link.entity.isEnabled {
-            for (place, box) in link.freight.enumerated() {
+            let turn = link.entity.orientation
+            for place in 0..<link.freight {
                 // Both directions, unless there is only one.
                 let isBack = !link.edge.oneWay && (index + place) % 2 == 1
                 let pace = 0.75 / max(1, distance(link.from, link.to))
-                let share = (time * pace + (Float(place) + Float(index % 5) * 0.19) / Float(link.freight.count)).truncatingRemainder(dividingBy: 1)
-                box.position = mix(link.from, link.to, t: isBack ? 1 - share : share) + box.orientation.act([isBack ? 0.1 : -0.1, 0, 0])
-                box.scale = .one * min(1, min(share, 1 - share) * 12)
+                let share = (time * pace + (Float(place) + Float(index % 5) * 0.19) / Float(link.freight)).truncatingRemainder(dividingBy: 1)
+                let spot = mix(link.from, link.to, t: isBack ? 1 - share : share) + turn.act([isBack ? 0.1 : -0.1, 0, 0])
+                let box = Transform(scale: .one * min(1, min(share, 1 - share) * 12), rotation: turn, translation: spot).matrix
+                if link.isWay { bright.append(box) } else { usual.append(box) }
             }
         }
+        freight.usual.show(usual)
+        freight.bright.show(bright)
     }
 
     // MARK: Light
@@ -397,12 +430,12 @@ final class MatrixScene {
     }
 
     private func colour(_ model: Entity, edges: Color, strength: Float = 1) {
-        for prefix in ["edge", "spin"] { for part in parts(of: model, named: prefix) { cover(part, with: paint(edges, strength)) } }
-        for part in parts(of: model, named: "pane") { cover(part, with: paint(edges, strength * 0.62)) }
-        for part in parts(of: model, named: "light") { cover(part, with: paint(.white, max(0.25, strength))) }
+        for prefix in ["edge", "spin"] { for part in model.parts(named: prefix) { cover(part, with: paint(edges, strength)) } }
+        for part in model.parts(named: "pane") { cover(part, with: paint(edges, strength * 0.62)) }
+        for part in model.parts(named: "light") { cover(part, with: paint(.white, max(0.25, strength))) }
         guard var veil else { return }
         veil.color.tint = tone(edges, strength * 0.34)
-        for part in parts(of: model, named: "veil") { cover(part, with: veil) }
+        for part in model.parts(named: "veil") { cover(part, with: veil) }
     }
 
     private func tone(_ color: Color, _ strength: Float) -> NSColor {
@@ -428,6 +461,7 @@ final class MatrixScene {
 
     private func recolour(_ game: Game) {
         guard !isPosing, let run = game.state.run else { return }
+        rails?.usual.entity.model?.materials = [paint(Self.rail, 0.6)]
         for (id, entity) in nodes {
             let isNear = id == run.position || targets.contains(id)
             let color = Self.color(of: id, in: game)
@@ -436,11 +470,10 @@ final class MatrixScene {
             shines[id] = (color, insights[id] == .named ? 0 : strength)
             if let shade = shades[id] { colour(shade, edges: color, strength: isNear ? 0.95 : 0.45) }
         }
-        for link in links {
+        for (index, link) in links.enumerated() {
             let isWay = (link.edge.a == run.position && targets.contains(link.edge.b))
                 || (link.edge.b == run.position && targets.contains(link.edge.a) && !link.edge.oneWay)
-            for rail in link.rails { rail.model?.materials = [isWay ? paint(Theme.cyan, 1) : paint(Self.rail, 0.6)] }
-            for box in link.freight { box.model?.materials = [isWay ? paint(.white, 0.8) : paint(Self.rail, 0.85)] }
+            links[index].isWay = isWay
         }
         for piece in run.ice {
             guard let entity = ice[piece.id] else { continue }
@@ -471,7 +504,7 @@ final class MatrixScene {
             if isNew { grow(link.entity, onlyInLength: true) }
         }
         guard hasGrown else { return }
-        if let room { fit(room.size, (room.left, room.right)) }
+        if let room { fit(room.size, (room.left, room.right), around: room.taken) }
         recolour(game)
     }
 
@@ -481,12 +514,12 @@ final class MatrixScene {
         guard let entity = nodes[node] else { return }
         entity.isEnabled = insight >= .named
         // A plan of it, as long as you have only read about it.
-        for kind in ["core", "light", "pane", "veil", "warm"] { for part in parts(of: entity, named: kind) { part.isEnabled = insight == .surveyed } }
+        for kind in ["core", "light", "pane", "veil", "warm"] { for part in entity.parts(named: kind) { part.isEnabled = insight == .surveyed } }
     }
 
     private func show(_ link: Bridge, _ isShown: Bool) {
         link.entity.isEnabled = isShown
-        for thing in link.arrows + (link.freight as [Entity]) { thing.isEnabled = isShown }
+        for arrow in link.arrows { arrow.isEnabled = isShown }
     }
 
     private func grow(_ entity: Entity?, onlyInLength: Bool = false) {
@@ -508,7 +541,7 @@ final class MatrixScene {
         }
         for (id, entity) in rumours where heard[id] == nil {
             entity.removeFromParent()
-            let turning = parts(of: entity, named: "spin")
+            let turning = entity.parts(named: "spin")
             spinners.removeAll { turning.contains($0.part) }
             rumours[id] = nil
         }
@@ -607,7 +640,7 @@ final class MatrixScene {
     private func removeBags() {
         for bag in bags {
             bag.removeFromParent()
-            let turning = parts(of: bag, named: "spin")
+            let turning = bag.parts(named: "spin")
             spinners.removeAll { turning.contains($0.part) }
         }
         bags = []
@@ -637,7 +670,8 @@ final class MatrixScene {
             nodes[node.id].map { colour($0, edges: Self.color(of: node), strength: 0.85) }
             shines[node.id] = (Self.color(of: node), 0.85)
         }
-        for link in links { for rail in link.rails { rail.model?.materials = [paint(Self.rail, 0.8)] } }
+        for index in links.indices { links[index].isWay = false }
+        rails?.usual.entity.model?.materials = [paint(Self.rail, 0.8)]
         placeICE(scenario.ice.map { ($0.id, $0.kind, $0.loop[0]) })
         // One may still be grey from its sleep in the game.
         for entity in ice.values { colour(entity, edges: Theme.red); entity.findEntity(named: "lamp")?.isEnabled = true }
@@ -717,16 +751,12 @@ final class MatrixScene {
         isCameraPlaced = false
     }
 
-    /// Brings the whole network into the space that the widgets leave free.
-    /// In the dark that is only what you know of it.
-    func fit(_ size: CGSize, _ margins: (left: CGFloat, right: CGFloat)) {
-        room = (size, margins.left, margins.right)
-        var usual = Viewpoint(focus: Self.middle)
-        // Half a label sticks out on either side.
-        // With its platform, its name below and its ICE above. Then come the programs and the trace bar.
-        let corners: [SIMD3<Float>] = [[-1.5, 0, 0], [1.5, 0, 0], [0, 2.6, 0], [0, Self.deck - 0.2, 1.36 * Self.size]]
-        usual.fit(known.flatMap { node in corners.map { position(node) + $0 } }, in: size,
-                  left: margins.left + 24, right: margins.right + 20, top: 84, bottom: 112 + card)
+    /// Brings the whole network into the space between the margins. In the dark that is only what you know of it.
+    /// If you say what is `taken`, it may be wider than that, as long as nothing of it gets behind one of these.
+    func fit(_ size: CGSize, _ margins: (left: CGFloat, right: CGFloat), around taken: [CGRect]? = nil) {
+        room = (size, margins.left, margins.right, taken)
+        let narrow = view(in: size, margins.left, margins.right)
+        let usual = taken.flatMap { widest(than: narrow, in: size, margins, around: $0) } ?? narrow
         // Unless somebody has turned it.
         if goal.pitch == usualPitch { goal.pitch = usual.pitch }
         usualPitch = usual.pitch
@@ -736,11 +766,61 @@ final class MatrixScene {
         settle(in: size)
     }
 
+    /// A place with its platform, its name below and its ICE above.
+    private func outline(_ node: NodeID, half: Float = 1.5) -> [SIMD3<Float>] {
+        [[-half, 0, 0], [half, 0, 0], [0, 2.6, 0], [0, Self.deck - 0.2, 1.36 * Self.size]].map { position(node) + $0 }
+    }
+
+    /// The whole network between these margins, the trace bar and your programs. Half a label sticks out on either side.
+    private func view(in size: CGSize, _ left: CGFloat, _ right: CGFloat) -> Viewpoint {
+        var view = Viewpoint(focus: Self.middle)
+        view.fit(known.flatMap { outline($0) }, in: size, left: left + 24, right: right + 20, top: 84, bottom: 112 + card)
+        return view
+    }
+
+    /// The largest view in which nothing is behind a widget, and of those the one closest to the usual place. Nil if none is larger than the usual one.
+    private func widest(than usual: Viewpoint, in size: CGSize, _ margins: (left: CGFloat, right: CGFloat), around taken: [CGRect]) -> Viewpoint? {
+        let both = margins.left + margins.right, balance = both > 0 ? margins.left / both : 0.5
+        let shares = (0...12).map { CGFloat($0) / 12 }.sorted { abs($0 - balance) < abs($1 - balance) }
+        for width in 0..<10 {
+            let free = both * CGFloat(width) / 10
+            let views = shares.map { view(in: size, free * $0, free * (1 - $0)) }.map { ($0, max(0, top(of: $0, in: size) - 84)) }
+            guard views.contains(where: { $0.0.stretch < usual.stretch * 0.97 }) else { return nil }
+            for height in 0..<6 {
+                for (view, spare) in views {
+                    var view = view
+                    view.raise(by: spare * CGFloat(height) / 5, in: size)
+                    if isClear(view, in: size, of: taken) { return view }
+                }
+            }
+        }
+        return nil
+    }
+
+    private func top(of view: Viewpoint, in size: CGSize) -> CGFloat { known.flatMap { outline($0) }.compactMap { view.project($0, in: size)?.y }.min() ?? 0 }
+
+    /// Whether every place, its name and the name of ICE above it can be seen and clicked.
+    private func isClear(_ view: Viewpoint, in size: CGSize, of taken: [CGRect]) -> Bool {
+        // Any ICE may come by. The black kind is the highest, see `place` and the labels, and gets space for that on its round.
+        let round = Set(scenario.ice.filter { $0.kind == .black }.flatMap(\.loop))
+        return known.allSatisfy { node in
+            let points = (outline(node, half: 1.7) + [position(node) + [0, round.contains(node) ? 4.55 : 3.1, 0]]).compactMap { view.project($0, in: size) }
+            guard let left = points.map(\.x).min(), let right = points.map(\.x).max(), let top = points.map(\.y).min(), let bottom = points.map(\.y).max() else { return false }
+            let middle = (left + right) / 2, half = max((right - left) / 2, CGFloat(scenario.node(node)?.name.count ?? 0) * 3.7 + 25, 64)
+            // The camera leans a little towards where you are, so leave some space.
+            let whole = CGRect(x: middle - half, y: top - 44, width: half * 2, height: bottom - top + 44 + 30).insetBy(dx: -size.width * 0.012, dy: 0)
+            // Some have cranes that stick out. They may reach behind a widget, but not out of the window.
+            let crane = (right - left) * 0.15
+            // The trace bar ends at 56.
+            return whole.minY >= 60 && whole.minX >= crane && whole.maxX <= size.width - crane && !taken.contains { $0.intersects(whole) }
+        }
+    }
+
     /// Lifts the network above the tutor's card. It never comes down again, or it would move with every lesson.
     func makeRoom(for height: CGFloat) {
         guard height > card + 8, let room else { return }
         card = height
-        fit(room.size, (room.left, room.right))
+        fit(room.size, (room.left, room.right), around: room.taken)
     }
 
     /// Works out where the desk has to stand, so that the network fits its screen.
@@ -749,8 +829,7 @@ final class MatrixScene {
         let opening = flat.opening(in: size)
         var far = Viewpoint(focus: Self.middle)
         let places = known.count > 1 ? known : scenario.nodes.map(\.id)
-        let corners: [SIMD3<Float>] = [[-1.5, 0, 0], [1.5, 0, 0], [0, 2.6, 0], [0, Self.deck - 0.2, 1.36 * Self.size]]
-        far.fit(places.flatMap { node in corners.map { position(node) + $0 } }, in: size,
+        far.fit(places.flatMap { outline($0) }, in: size,
                 left: opening.minX + opening.width * 0.07, right: size.width - opening.maxX + opening.width * 0.07,
                 top: opening.minY + opening.height * 0.2, bottom: size.height - opening.maxY + opening.height * 0.25, isSmall: true)
         outlook = far
@@ -916,10 +995,10 @@ final class MatrixScene {
 
     private func ripple(at node: NodeID, size: Float, _ color: Color = Theme.amber) {
         guard !reducesMotion, let ring = copy("you") else { return }
-        let turning = parts(of: ring, named: "spin")
+        let turning = ring.parts(named: "spin")
         spinners.removeAll { turning.contains($0.part) }
         colour(ring, edges: color)
-        for part in parts(of: ring, named: "spin_arrow") { part.isEnabled = false }
+        for part in ring.parts(named: "spin_arrow") { part.isEnabled = false }
         ring.position = position(node) + [0, Self.deck + 0.2, 0]
         root.addChild(ring)
         ripples.append((ring, 0, size))
@@ -936,9 +1015,11 @@ final class MatrixScene {
         if isPosing, !reducesMotion { sway(delta) }
         if !reducesMotion {
             time += delta
-            moveFreight()
             for (part, up) in spinners { part.orientation = simd_quatf(angle: delta * 0.7, axis: up) * part.orientation }
         }
+
+        placeWays()
+        moveFreight()
 
         var iceMoved = false
         for index in glides.indices {

@@ -1,7 +1,7 @@
 import HackerZCore
 import SwiftUI
 
-/// Trace on top, your programs below, and in between the widgets. The network keeps the middle.
+/// Trace on top, your programs below, and in between the widgets. The network has whatever they leave free.
 struct HUD: View {
     let session: Session
     let size: CGSize
@@ -21,7 +21,7 @@ struct HUD: View {
                     }
                 }
                 .coordinateSpace(.named(WidgetBoard.space))
-                .onChange(of: space.size, initial: true) { _, size in board.area = size }
+                .onChange(of: space.frame(in: .named(WidgetBoard.window)), initial: true) { board.ground = $1 }
             }
             .overlay(alignment: .bottom) {
                 if session.course != nil, !session.showsFiles {

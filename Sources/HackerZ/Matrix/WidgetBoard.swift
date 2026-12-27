@@ -41,8 +41,8 @@ enum Widget: String, Codable, CaseIterable, CodingKeyRepresentable, Identifiable
 /// Which widgets are shown, and where. Belongs to the player, not to a game, so it survives a new one.
 @Observable
 final class WidgetBoard {
-    /// The coordinates the widgets are placed in.
-    nonisolated static let space = "widgets"
+    /// The coordinates the widgets are placed in, and those of the whole window.
+    nonisolated static let space = "widgets", window = "window"
 
     private struct Stored: Codable {
         var places: [Widget: [Double]] = [:]
@@ -50,8 +50,11 @@ final class WidgetBoard {
     }
 
     private var stored = Stored()
-    /// The space the widgets share.
-    var area = CGSize.zero
+    /// The space the widgets share, in the window.
+    var ground = CGRect.zero { didSet { if ground.size != oldValue.size { tallest = [:] } } }
+    var area: CGSize { ground.size }
+    /// How high each of them has been in a window of this size. It only grows, or the network would move with every word in them.
+    private var tallest: [Widget: CGFloat] = [:]
     /// Clears the view for a moment without forgetting anything.
     var isCleared = false
     private(set) var front: Widget?
@@ -72,6 +75,20 @@ final class WidgetBoard {
     func isShown(_ widget: Widget) -> Bool {
         // In a small window there is no room for this one unless someone asks for it.
         stored.shown[widget] ?? (widget != .knowledge || area.height >= 720)
+    }
+
+    func measure(_ widget: Widget, _ height: CGFloat) {
+        if height > tallest[widget] ?? 0 { tallest[widget] = height }
+    }
+
+    /// The parts of the window that belong to widgets. The network has the rest. Nil as long as nobody knows.
+    var taken: [CGRect]? {
+        let shown = isCleared ? [] : Widget.allCases.filter(isShown)
+        guard shown.isEmpty || !tallest.isEmpty else { return nil }
+        // Where you are changes with every step. In a large window it gets the space for a long text right away.
+        let sizes = shown.map { CGSize(width: $0.width, height: max(tallest[$0] ?? 0, $0 == .here ? area.height * 0.15 : 0)) }
+        let corners = FreeLayout.corners(of: sizes, shown.map { FreeLayout.Spot(home: $0.home, place: place(of: $0)) }, in: area)
+        return zip(corners, sizes).map { CGRect(origin: $0, size: $1).offsetBy(dx: ground.minX, dy: ground.minY) }
     }
 
     func show(_ widget: Widget, _ isShown: Bool) {
@@ -117,24 +134,30 @@ struct FreeLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        for (index, corner) in Self.corners(of: sizes, subviews.map { $0[Key.self] }, in: bounds.size).enumerated() {
+            subviews[index].place(at: CGPoint(x: bounds.minX + corner.x, y: bounds.minY + corner.y), proposal: ProposedViewSize(sizes[index]))
+        }
+    }
+
+    /// The top left corner of each.
+    static func corners(of sizes: [CGSize], _ spots: [Spot], in area: CGSize) -> [CGPoint] {
         var used: [Widget.Home: CGFloat] = [:]
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified), spot = view[Key.self]
-            var origin: CGPoint
+        return zip(sizes, spots).map { size, spot in
+            let origin: CGPoint
             if let place = spot.place {
-                origin = CGPoint(x: (bounds.width - size.width) * place.x, y: (bounds.height - size.height) * place.y)
+                origin = CGPoint(x: (area.width - size.width) * place.x, y: (area.height - size.height) * place.y)
             } else {
                 let before = used[spot.home] ?? 0
-                used[spot.home] = before + size.height + Self.gap
+                used[spot.home] = before + size.height + gap
                 origin = switch spot.home {
                 case .topLeft: CGPoint(x: 0, y: before)
-                case .bottomLeft: CGPoint(x: 0, y: bounds.height - size.height - before)
-                case .topRight: CGPoint(x: bounds.width - size.width, y: before)
-                case .bottomRight: CGPoint(x: bounds.width - size.width, y: bounds.height - size.height - before)
+                case .bottomLeft: CGPoint(x: 0, y: area.height - size.height - before)
+                case .topRight: CGPoint(x: area.width - size.width, y: before)
+                case .bottomRight: CGPoint(x: area.width - size.width, y: area.height - size.height - before)
                 }
             }
-            origin = CGPoint(x: bounds.minX + max(0, origin.x), y: bounds.minY + max(0, origin.y))
-            view.place(at: origin, proposal: ProposedViewSize(size))
+            return CGPoint(x: max(0, origin.x), y: max(0, origin.y))
         }
     }
 }
@@ -151,6 +174,8 @@ struct WidgetFrame<Content: View>: View {
     @State private var frame = CGRect.zero
     @GestureState private var drag: CGSize?
 
+    private struct Extent: Equatable { let height: CGFloat, area: CGSize }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             heading
@@ -165,6 +190,7 @@ struct WidgetFrame<Content: View>: View {
         .offset(drag.map(shift) ?? .zero)
         // Outside the offset, so this is where the drag began.
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(WidgetBoard.space)) } action: { frame = $0 }
+        .onChange(of: Extent(height: frame.height, area: board.area), initial: true) { board.measure(widget, $1.height) }
         .layoutValue(key: FreeLayout.Key.self, value: FreeLayout.Spot(home: widget.home, place: board.place(of: widget)))
         .zIndex(drag != nil ? 2 : board.front == widget ? 1 : 0)
         .accessibilityElement(children: .contain)

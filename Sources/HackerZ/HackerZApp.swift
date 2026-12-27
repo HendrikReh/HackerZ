@@ -32,6 +32,7 @@ struct HackerZApp: App {
             .frame(minWidth: 1240, minHeight: 740)
             .preferredColorScheme(.dark)
             .background(WindowReader { display.attach($0, size: launch.stage?.main.options.window) })
+            .overlay { Theme.background.opacity(showsAbout ? 0.4 : 0).ignoresSafeArea().allowsHitTesting(false).animation(.easeOut(duration: 0.2), value: showsAbout) }
             // Out here, because it also has to work when the game could not be loaded.
             .sheet(isPresented: $showsAbout) { AboutView() }
         }

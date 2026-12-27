@@ -41,7 +41,7 @@ Everything starts at your desk. Click what you want to use, or lean over with `â
 | Type commands instead | `T`, then `help` |
 | Look around | drag, scroll or pinch, `C` goes back |
 | Move a widget | drag its heading |
-| Hide and show widgets | the Widgets menu, `H` clears the view |
+| Hide and show widgets | the Widgets menu, `H` clears the view. The network takes the space they leave |
 
 Smaller jobs pay credits and reputation. A Leech can also copy whatever else is worth money. What you carry is the haul in the top bar,
 and it is yours once you are out. If you die, it stays with your body until the next copy fetches it.
@@ -84,7 +84,7 @@ The game asks before it closes. Only the tutorial has to start over after that.
   and the clinic is Michael, lower and with hardly any melody (`voices/device.py`).
   After changing words or names, run `voices/make_voices.py` again. It says what it needs, and records only what is missing.
 - **Version and copyright:** at the top and in `Info.plist` of `scripts/bundle.py`. **About** on the start
-  screen and in the HackerZ menu shows them, with the commit it was built from and the Mac it runs on.
+  screen and in the HackerZ menu shows them, and copies what a bug report needs: the commit it was built from and the Mac it runs on.
 - **3D models:** edit the `.blend` files in `blender`, then export them:
 
   ```bash

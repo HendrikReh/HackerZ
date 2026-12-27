@@ -23,6 +23,8 @@ The memories that `bd prime` prints hold the rest: hardware rules, story, and wh
 - **`HackerZ`** is the app. `Stage` holds the real game and the practice job. `Game.scenario` is the job you are on, `Session.main` always Record 026. `Session` sends the actions and plays the events back one at a time, so the screen lags behind the rules: views show `shownPhase`, `shownTrace` and `shownCredits`, not `state`.
 - **One `RealityView`** (`NetworkView`) serves every screen, the desk too. A second one sometimes stays black.
   While another app is in front, it stands still after 3 seconds (`Rest`). So a test copy in the background shows a photograph, not the live view.
+- **Shapes cost, triangles don't.** Every separate shape in the 3D view is work for the processor in every picture, however simple it is.
+  So `gather` joins the parts of a model that share a material, and a `Swarm` draws one shape at many places. Add to these instead of adding entities.
 - **The room is a picture.** `Flat` knows where everything on the desk is, `GlowShader` paints Blender's photographs onto a plain black shape, and what you read on the screens is SwiftUI in perspective (`HomeView`). The network stands behind the large screen, which is a hole.
 - **The desk gives nothing away.** Of a dark network it shows only what the player has seen.
 - **The app target is on the main actor by default.** Code that the audio or render thread calls has to be `nonisolated`.

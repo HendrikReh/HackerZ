@@ -32,13 +32,15 @@ struct MatrixView: View {
             .opacity(session.scene.isCrossing ? 0 : 1)
             .allowsHitTesting(!session.scene.isCrossing)
             .animation(.easeInOut(duration: 0.5), value: session.scene.isCrossing)
-            .onChange(of: space.size, initial: true) { _, size in session.scene.fit(size, margins) }
-            .onChange(of: session.widgets.isCleared) { session.scene.fit(space.size, margins) }
+            .coordinateSpace(.named(WidgetBoard.window))
+            .onChange(of: Room(size: space.size, taken: session.widgets.taken), initial: true) { session.scene.fit($1.size, margins, around: $1.taken) }
         }
         .background(KeyCatcher(session: session))
     }
 
-    /// Room on the left and right that belongs to the widgets.
+    private struct Room: Equatable { let size: CGSize, taken: [CGRect]? }
+
+    /// Room on the left and right that belongs to the widgets, if they need all of it.
     private var margins: (left: CGFloat, right: CGFloat) {
         session.widgets.isCleared ? (70, 140) : (Widget.leftWidth + 20, Widget.rightWidth + 20)
     }

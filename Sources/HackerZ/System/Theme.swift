@@ -205,15 +205,18 @@ struct Panel<Content: View>: View {
 struct NeonButton: ButtonStyle {
     var color = Theme.cyan
     var isLarge = false
+    /// The one that nearly everybody wants.
+    var isFilled = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
+        let isSolid = isFilled && isEnabled ? !configuration.isPressed : configuration.isPressed
         configuration.label
             .font(isLarge ? .system(size: 16, weight: .bold, design: .monospaced) : Theme.heading)
             .padding(.horizontal, isLarge ? 22 : 12)
             .padding(.vertical, isLarge ? 11 : 7)
-            .foregroundStyle(isEnabled ? (configuration.isPressed ? Theme.background : color) : Theme.dim.opacity(0.7))
-            .background(configuration.isPressed ? color : color.opacity(isEnabled ? 0.12 : 0.03))
+            .foregroundStyle(isEnabled ? (isSolid ? Theme.background : color) : Theme.dim.opacity(0.7))
+            .background(isSolid ? color : color.opacity(isEnabled ? 0.12 : 0.03))
             .overlay { Rectangle().strokeBorder(isEnabled ? color.opacity(0.8) : Theme.line.opacity(0.6), lineWidth: 1) }
             .contentShape(Rectangle())
     }

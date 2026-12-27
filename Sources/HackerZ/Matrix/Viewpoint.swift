@@ -69,6 +69,11 @@ struct Viewpoint: Equatable {
         pitch = usual.pitch
     }
 
+    /// Moves the picture up by so many points.
+    mutating func raise(by points: CGFloat, in size: CGSize) {
+        lift -= Float(points / size.height) * 2 * tan(Self.fieldOfView * .pi / 360)
+    }
+
     mutating func turn(_ dx: Float, _ dy: Float) {
         yaw -= dx * 0.006
         pitch = min(1.35, max(0.12, pitch + dy * 0.006))
