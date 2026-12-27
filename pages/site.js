@@ -131,20 +131,3 @@ for (const button of voices) {
     player.play().catch(quiet);
   });
 }
-
-for (const block of document.querySelectorAll('.code')) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'copy';
-  button.textContent = 'Copy';
-  button.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(block.querySelector('code').textContent);
-      button.textContent = 'Copied';
-    } catch {
-      button.textContent = 'Please select';
-    }
-    setTimeout(() => { button.textContent = 'Copy'; }, 1800);
-  });
-  block.append(button);
-}
