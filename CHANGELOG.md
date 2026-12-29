@@ -4,8 +4,27 @@ What is new in HackerZ, for people who play it. No solutions in here.
 
 ## Unreleased
 
+The Living Network: reasons to go back into a place you have already been paid for. All of it is optional.
+
+### New
+
+- **Machines you can watch.** Some jobs have one. Spend a tick beside it to take a reading, delay it with `D`, and jack out to keep what you recorded. The next visit can look different.
+- **A Workshop** at the desk (`⌘I`). Look under the CPU cover, build a circuit that watches a machine for you, and test it on your recordings before you take it along. In a network, `I` opens it.
+- **A home network** with an archive, and a guardian you set up yourself. Somebody may knock.
+- **The Undertow,** where passes and borrowed maps change their price every day and soon expire.
+- **Graphics cores** in the shop. With one you can wake a design you have grown in the Workshop, and teach it during a visit with what you recorded.
+- **A city that remembers.** Take small commissions, read the community log and get to know Rill, who also goes into networks. Places change after a visit, so an old map can be wrong.
+- **The Living Archive** compares what you brought home from different jobs. There is a sanctuary to look after, and its seasons go on while you work elsewhere.
+- **Careers.** Start afresh, inherit from a settlement or reopen a career you put away. You can swap histories with other players as small `.hzshore` files, and look at one before you keep anything. [The Chimes](Examples/The-Chimes.hzshore) is one to try.
+- **Ask Wick** what to make of the map, a signal, a danger or your work. Wick knows only what you have seen, and can be wrong.
+- **New words for the terminal:** `inspect`, `delay`, `wire`, `plant`, `pass` and `ask`.
+
 ### Changed
 
+- **Your career goes on after the story.** Return to the city from the end screen, and look at your ending again whenever you like.
+- **A new game no longer erases the old one.** It stays on your Mac under Workshop → Living Archive → Careers.
+- **You can click the platforms and buildings** in a network, not only the names.
+- Widgets and their text grow with the window.
 - **The network uses the free space at the sides.** It is as large as it can be without anything of it getting behind a widget.
   With all widgets open that shows in a large window. In a smaller one there is nothing free until you close or move one, or clear the view with `H`.
 - **A new About,** with what the game is made with and its license. One button copies what a bug report needs.
