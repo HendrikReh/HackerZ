@@ -215,6 +215,90 @@ if CommandLine.arguments.contains("--leads") {
     exit(failures == 0 ? 0 : 1)
 }
 
+
+// Ten expeditions. Keep the player's answers to the playtest separate from this check.
+@MainActor func checkLiving() throws {
+    guard let pawn = jobs.first(where: { $0.id == "pawnshop" }) else { return report("pawnshop", false, "missing job") }
+    for difficulty in Difficulty.allCases {
+        var p = Player(Game(scenario, jobs: jobs + leads, seed: 1))
+        p.perform(.play(difficulty))
+        let ignored = p.work(on: pawn)
+        report("paid without experiment \(difficulty)", ignored && !p.actions.contains(.delayPulse("moth"))
+               && p.game.state.career.credits == 250, "starter deck")
+        guard ignored else { continue }
+        // Keep the paid exit, then revisit the same job. Edit a copy after observing the first result.
+        for item in p.game.state.deck { p.perform(.scrap(item.id)) }
+        let first = Circuit([.init(.either)])
+        p.perform(.workshop(.repair("Pip", .spring)))
+        p.perform(.workshop(.save(first)))
+        p.perform(.workshop(.package(first)))
+        p.perform(.workshop(.compile(first)))
+        guard let id = p.game.state.deck.last?.id else { return report("scope", false, "not built") }
+        p.perform(.choose(pawn.id))
+        p.perform(.jackIn)
+        p.perform(.use(id, at: "door"))
+        for _ in 0..<5 { p.perform(.wait) }
+        p.perform(.jackOut)
+        p.perform(.scrap(id))
+        guard var revision = p.game.state.workshop.component else { return report("component", false, "not saved") }
+        revision.gates.append(.init(.except, 2, 0))
+        revision.gates.append(.init(.except, 1, 3))
+        p.perform(.workshop(.save(revision)))
+        p.perform(.workshop(.compile(revision)))
+        guard let revised = p.game.state.deck.last?.id else { return report("revision", false, "not built") }
+        p.perform(.jackIn)
+        p.perform(.use(revised, at: "door"))
+        for _ in 0..<5 { p.perform(.wait) }
+        p.perform(.delayPulse("moth"))
+        let data = try JSONEncoder().encode(p.game.state)
+        let saved = try JSONDecoder().decode(GameState.self, from: data)
+        var resumed = Player(Game(scenario, jobs: jobs + leads, state: saved))
+        for action in [Action.wait, .jackOut] { p.perform(action); resumed.perform(action) }
+        let seen = p.game.state.machineEvidence[pawn.id]?["moth"]?.latestReturn?.readings.last
+        report("resume and learn \(difficulty)", p.game.state == resumed.game.state &&
+               seen?.output == true && seen?.intervention == .released &&
+               p.game.state.workshop.pet?.learned == true, "\(data.count) bytes mid-run")
+        p = resumed
+        p.perform(.choose("concord"))
+        p.perform(.jackIn)
+        p.perform(.use(revised, at: "lift"))
+        for _ in 0..<4 { p.perform(.wait) }
+        p.perform(.workshop(.plant))
+        p.perform(.jackOut)
+        report("field station \(difficulty)", p.game.state.workshop.station?.records.count == 1, "Concord")
+        p.perform(.choose("pawnshop"))
+        p.perform(.build(.breaker, .bare, .direct))
+        guard let breaker = p.game.state.deck.last else { return report("breaker", false, "not built") }
+        p.perform(.jackIn)
+        p.perform(.move("counter"))
+        p.perform(.move("back"))
+        p.perform(.use(breaker.id, at: "cellar"))
+        for _ in 0..<6 { p.perform(.wait) }
+        p.perform(.move("cellar"))
+        let died = p.game.state.phase == .flatline
+        report("failed expedition \(difficulty)", died, "death and reboot")
+        guard died else { continue }
+        p.perform(.forget(p.game.state.memories.last))
+        p.perform(.workshop(.compile(revision)))
+        let recovered = p.watchMoth(intervene: false)
+        p.perform(.workshop(.wire(HomeLayout(feed: .direct))))
+        p.perform(.workshop(.install(Guardian(eye: .seal, delegates: true))))
+        for _ in 0..<4 {
+            p.perform(.jackIn)
+            for _ in 0..<4 { p.perform(.wait) }
+            p.perform(.jackOut)
+        }
+        let end = p.game.state
+        report("retry and defend \(difficulty)", recovered && end.runs == 10 && end.phase == .desk &&
+               end.workshop.blueprint == revision && end.workshop.pet?.learned == true &&
+               end.workshop.home.visit == .refused && end.workshop.station?.charge == 0 &&
+               end.career.credits == 250, "\(end.runs) expeditions")
+    }
+}
+
+try checkLiving()
+if CommandLine.arguments.contains("--living") { exit(failures == 0 ? 0 : 1) }
+
 // 1. Reading first wins with room to spare. 2. Brute force wins, but only just.
 // The planner never wastes a move. People do, so expect them to end well above these numbers.
 for (route, allowed) in [(Route.quiet, 35...62), (.loud, 75...92)] {

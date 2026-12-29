@@ -26,11 +26,14 @@ public enum Shell {
 
     /// Everything it understands.
     public enum Command: String, CaseIterable, Sendable {
-        case go, scan, run, take, read, say, stop, wait, out, look, map, who, ps, deck, files, `case`, help, clear
+        case ask, wire, plant, pass, inspect, delay, go, scan, run, take, read, say, stop, wait, out, look, map, who, ps, deck, files, `case`, help, clear
 
         /// What others call it, or what one would guess.
         var aliases: [String] {
             switch self {
+            case .ask, .wire, .plant, .pass: []
+            case .inspect: []
+            case .delay: []
             case .go: ["cd", "move", "walk"]
             case .scan: ["survey", "nmap", "probe"]
             case .run: ["use", "start", "exec"]
@@ -54,6 +57,12 @@ public enum Shell {
 
         var usage: String {
             switch self {
+            case .ask: "ask map | danger | signal | work"
+            case .wire: "wire eyes 1 0 / both 0 1 / record • build a scope"
+            case .plant: "plant • turn a watching scope into a local station for one tick"
+            case .pass: "pass <place> • use a brass pass"
+            case .inspect: "inspect [machine] • recent measurements here"
+            case .delay: "delay [machine] • hold the next B pulse one tick"
             case .go: "go <place>: walks there, by the way you know"
             case .scan: "scan <place>: sends a Surveyor"
             case .run: "run <program> <place>: a name or a number"
@@ -91,6 +100,26 @@ public enum Shell {
         words.removeFirst()
         let rest = words.joined(separator: " ")
         switch command {
+        case .ask:
+            guard let topic = Wick(rawValue: rest) else { return .show([Line(Command.ask.usage)]) }
+            return .show([Line("Wick   " + topic.answer(in: game), .special)])
+        case .wire:
+            guard rest.utf8.count <= 256 else { return fail(Command.wire.usage) }
+            let source = rest.split(separator: "/").joined(separator: "\n")
+            guard let circuit = Circuit(source: source) else { return fail(Command.wire.usage) }
+            return .act([.workshop(.compile(circuit))])
+        case .plant: return rest.isEmpty ? .act([.workshop(.plant)]) : fail(Command.plant.usage)
+        case .pass: return aim(rest, in: game) { .act([.workshop(.usePass($0))]) }
+        case .inspect, .delay:
+            let ids = game.localMachineIDs
+            guard let id = ids.first(where: { $0.lowercased() == rest || rest.isEmpty && ids.count == 1 }),
+                  let inspection = game.inspectMachine(id) else {
+                return fail(ids.isEmpty ? "No machine here." : "Choose " + ids.joined(separator: ", "))
+            }
+            if command == .delay { return .act([.delayPulse(id)]) }
+            return .show([Line("\(game.name(of: run.position)) • \(id) • tick \(run.tick)", .special),
+                          Line(game.machineHint(id)), Line(inspection.delayWarning, .warning)]
+                         + inspection.readings.map { Line($0.summary, $0.isLit ? .good : .plain) })
         case .go:
             guard !rest.isEmpty else { return fail("Where to? " + ways(game, run)) }
             return aim(rest, in: game) { node in
@@ -99,7 +128,7 @@ public enum Shell {
                 return route(to: node, game, run).map { .act($0.map(Action.move)) } ?? fail("You know of no way there that is open.")
             }
         case .scan:
-            guard game.state.deck.contains(where: { $0.payload == .surveyor }) else { return fail("You have no Surveyor.") }
+            guard game.state.deck.contains(where: { $0.payload == .surveyor && $0.circuit == nil }) else { return fail("You have no Surveyor.") }
             guard !rest.isEmpty else { return fail("Scan what? " + ways(game, run)) }
             return start(["surveyor"] + words, in: game)
         case .run: return words.isEmpty ? fail("Run what? \(Command.run.usage).") : start(words, in: game)
@@ -130,7 +159,7 @@ public enum Shell {
         case .case: return .show(notes(game))
         case .help:
             if let command = Command.named(rest) { return .show([Line(command.usage)]) }
-            return .show([Line("go scan run take read say stop wait out"), Line("look map who ps deck files case"),
+            return .show([Line("go scan run take read say stop wait out"), Line("look map who ps deck files case inspect delay"), Line("wire plant pass ask"),
                           Line("\"help go\" tells you more. Tab completes, ↑ repeats.", .dim)])
         case .clear: return .clear
         }
@@ -158,9 +187,10 @@ public enum Shell {
     private static func programs(_ words: String, in game: Game) -> [Program] {
         let deck = game.state.deck
         if let number = words.wholeNumber { return deck.indices.contains(number - 1) ? [deck[number - 1]] : [] }
+        if words.hasPrefix("scope") { return deck.filter { $0.circuit != nil && words == self.words(for: $0) } }
         let words = words.split(separator: " ")
         guard !words.isEmpty else { return [] }
-        return deck.filter { program in words.allSatisfy { word in word.count >= 3 && program.parts.contains { $0.word.hasPrefix(word) } } }
+        return deck.filter { program in program.circuit == nil && words.allSatisfy { word in word.count >= 3 && program.parts.contains { $0.word.hasPrefix(word) } } }
     }
 
     private static func aim(_ words: String, in game: Game, _ then: (NodeID) -> Reply) -> Reply {
@@ -233,6 +263,9 @@ public enum Shell {
         if lock > 0 { lines.append(Line("Locked, \(lock) to go.", .warning)) }
         if papers > 0 { lines.append(Line(papers == 1 ? "One file you don't have." : "\(papers) files you don't have.", .good)) }
         for loot in game.knownLoot where loot.node == node { lines.append(Line("\(loot.name), worth \(loot.worth).", .warning)) }
+        if node == run.position {
+            for id in game.localMachineIDs { lines.append(Line("inspect \(id) • " + game.machineHint(id), .special)) }
+        }
         if info?.exitClosesAfter != nil { lines.append(game.exitIsOpen(node) ? Line("There is a way out.", .good) : Line("There was a way out.", .danger)) }
         return lines
     }
@@ -287,13 +320,18 @@ public enum Shell {
     public static func command(for action: Action, in game: Game) -> String? {
         switch action {
         case .move(let node): return "go " + word(for: node, in: game)
+        case .workshop(.plant): return "plant"
+        case .workshop(.compile(let circuit)): return "wire " + circuit.source.split(separator: "\n").joined(separator: " / ")
+        case .workshop(.usePass(let node)): return "pass " + word(for: node, in: game)
+        case .delayPulse(let id): return "delay " + id
         case .wait: return "wait"
         case .browse: return "read"
         case .use(let id, let node):
             guard let program = game.program(id) else { return nil }
             let place = node == game.state.run?.position ? "here" : word(for: node, in: game)
             // Only as much as it takes to tell it from the others.
-            if program.payload == .surveyor, game.state.deck.count(where: { $0.payload == .surveyor }) == 1 { return "scan " + place }
+            if program.circuit != nil { return "run " + words(for: program) + " " + place }
+            if program.payload == .surveyor, game.state.deck.count(where: { $0.payload == .surveyor && $0.circuit == nil }) == 1 { return "scan " + place }
             return "run \(words(for: program)) \(place)"
         case .stop(let id): return game.program(id).map { "stop " + words(for: $0) }
         case .say(let phrase): return "say " + phrase.lowercased()
@@ -303,6 +341,7 @@ public enum Shell {
     }
 
     static func words(for program: Program) -> String {
+        if program.circuit != nil { return "scope\(program.id)" }
         let hides = program.mask == .bare ? nil : Part(program.mask).word, gets = program.delivery == .direct ? nil : Part(program.delivery).word
         return [hides, gets, Part(program.payload).word].compactMap { $0 }.joined(separator: " ")
     }
@@ -331,6 +370,8 @@ public enum Shell {
         }
         let places = known.map { word(for: $0, in: game) }
         switch command {
+        case .pass: return complete(game.passTargets.map { word(for: $0, in: game) }, rest, start)
+        case .inspect, .delay: return complete(game.localMachineIDs, rest, start)
         case .go, .look: return complete(places, rest, start)
         case .scan: return complete(known.filter { game.insight($0) < .surveyed }.map { word(for: $0, in: game) }, rest, start)
         case .run:

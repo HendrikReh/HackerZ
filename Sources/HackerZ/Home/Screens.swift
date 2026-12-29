@@ -19,6 +19,14 @@ struct WayIn: View {
             }
             .font(.system(size: 17, weight: .medium, design: .monospaced)).kerning(1)
             .padding(.horizontal, 26).padding(.top, 20)
+            if session.course == nil {
+                let lab = session.state.workshop
+                HStack {
+                    Text(lab.pet.map { $0.name + "   " + $0.gesture } ?? "Faint signal under CPU cover   /   Workshop")
+                    Spacer()
+                    if lab.home.visit == .knocking || lab.home.visit == .talking { Text("Courier at gate").foregroundStyle(Theme.amber) }
+                }.font(.system(size: 16, design: .monospaced)).padding(.horizontal, 26).padding(.top, 10)
+            }
             Spacer()
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 5) {
@@ -166,6 +174,9 @@ struct DeckPlate: View {
             row("CPU", lit: game.state.hardware.cores, of: 4, Theme.green)
             row("MEM", lit: game.state.hardware.memory, of: 12, Theme.cyan)
             row("DISK", lit: game.diskUsed, of: game.disk, Theme.amber)
+            if let layout = game.state.workshop.home.layout {
+                Text("ARCHIVE \(layout.archive)   GATE \(layout.gate)   \(layout.feed.label)").font(.system(size: 18, design: .monospaced)).foregroundStyle(Theme.cyan)
+            }
         }
         .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

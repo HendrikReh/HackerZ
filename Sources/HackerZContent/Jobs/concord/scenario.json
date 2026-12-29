@@ -8,9 +8,12 @@
   "start": "lift",
   "recordNode": "data",
   "recordDocument": "shopping-list",
+  "machines": [
+    {"id": "relay", "node": "lift", "a": {"period": 3, "offset": 1}, "b": {"period": 4, "offset": 1}}
+  ],
   "nodes": [
     {"id": "lift", "name": "Goods Lift", "model": "gate", "position": [-8.8, -0.6, 1], "exitClosesAfter": 8,
-     "blurb": "It goes to every floor, and stops at the ones you were not asked to."},
+     "blurb": "Two call relays click behind the panel. Which one summons the empty lift?"},
     {"id": "plan", "name": "Open Plan", "model": "hub", "position": [-5, 0.3, 0],
      "blurb": "Two hundred desks. All the chairs are tucked in at the same angle."},
     {"id": "meeting", "name": "Meeting Room", "model": "data", "position": [-4.2, 1.9, -4.8],

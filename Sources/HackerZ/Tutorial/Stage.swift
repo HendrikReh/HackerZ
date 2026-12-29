@@ -44,7 +44,7 @@ final class Stage {
         if hasOpenGame { main.continueGame() } else { main.newGame() }
     }
 
-    var hasOpenGame: Bool { main.hasGame && main.state.phase != .epilogue }
+    var hasOpenGame: Bool { main.hasGame }
 
     /// A demo has nobody to ask.
     var asksBeforeClosing: Bool { main.options.demo == nil }

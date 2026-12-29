@@ -5,10 +5,18 @@ public struct Game: Sendable {
     public private(set) var scenario: Scenario
     public private(set) var state: GameState
 
+    /// Only the sealed historical object crosses into a fresh career.
+    public init?(_ main: Scenario, jobs: [Scenario], seed: UInt64, inheriting history: History) {
+        self.init(main, jobs: jobs, seed: seed)
+        guard history.valid, history.path.count < History.maxDepth, !history.path.contains(branchID) else { return nil }
+        state.archive.inherited = history
+    }
+
     public init(_ main: Scenario, jobs: [Scenario] = [], seed: UInt64) {
         world = World(main, jobs)
         scenario = main
         state = GameState(memories: main.memories.map(\.id), random: SplitMix64(seed: seed))
+        state.city.seed = seed
         state.library = mail
     }
 
@@ -16,7 +24,7 @@ public struct Game: Sendable {
     public init(_ main: Scenario, jobs: [Scenario] = [], state: GameState) {
         world = World(main, jobs)
         self.state = state
-        if let chosen = world.scenario(state.job) { scenario = chosen } else {
+        if let chosen = world.scenario(state.job) { scenario = chosen.surveyedPlan(state.city) } else {
             // The job is no longer part of the game, so whoever was on it is home again.
             scenario = main
             self.state.job = nil
@@ -35,6 +43,32 @@ public struct Game: Sendable {
         if let reason = objection(to: action) { return [.refused(reason)] }
         var events: [Event] = []
         switch action {
+        case .archive(let action): state.archiveAction(action)
+        case .agent(let action):
+            let lessons = examples(action)
+            state.nursery.act(action, lessons: lessons, day: state.day)
+        case .city(let action):
+            switch action {
+            case .resume:
+                if state.city.closing == nil { state.city.closing = FerryRow.Closing(state, jobs: world.jobs) }
+                if let job = state.city.previousJob { choose(job) }
+                state.city.previousJob = nil
+                state.phase = .desk
+            case .review:
+                state.city.previousJob = state.job
+                choose(nil)
+                state.phase = .epilogue
+            case .commission(let project): state.city.project = project
+            case .licence(let gift):
+                if let design = state.workshop.blueprint {
+                    let price = gift ? 0 : licencePrice
+                    state.city.trade = FerryRow.Trade(day: state.day, pattern: design, price: price)
+                    state.career.credits += price
+                    state.city.record(state.day, gift ? "Rill accepted your gift. Future readings go to you." :
+                        "Undertow bought your design for Rill • +\(price) cr. Future readings go public.")
+                }
+            }
+        case .workshop(let action): workshop(action, &events)
         case .read(let id): read(id)
         case .build(let payload, let mask, let delivery):
             state.deck.append(Program(id: takeProgramID(), payload, mask, delivery))
@@ -50,6 +84,9 @@ public struct Game: Sendable {
         case .jackIn: jackIn(&events)
         case .move(let node): move(to: node, &events)
         case .wait: pass(1, &events)
+        case .delayPulse(let id):
+            state.run?.machineLogs[id, default: MachineLog()].delay = .armed
+            pass(1, &events)
         case .browse: browse(&events)
         case .use(let id, let node):
             if let program = program(id) { start(program, at: node, &events) }
@@ -66,6 +103,7 @@ public struct Game: Sendable {
                 payday.pay = pay
                 events.append(.paid(payday))
             }
+            state.city.closing = FerryRow.Closing(state, jobs: world.jobs)
             events.append(.ended(id))
         }
         return events
@@ -81,10 +119,11 @@ public struct Game: Sendable {
     public func isOffered(_ job: Scenario) -> Bool {
         state.career.reputation >= job.terms?.needs ?? 0 && state.day >= job.inquiry?.fromDay ?? 1
     }
-    public func isDone(_ job: Scenario) -> Bool { state.career.done[job.id] != nil }
+    public func isDone(_ job: Scenario) -> Bool { job.isMain ? state.ending != nil : state.career.done[job.id] != nil }
 
     /// Texts from every job, not only from this one.
     public func document(_ id: String) -> Scenario.Document? {
+        if id.hasPrefix("ferry-row-") { return state.city.changes.first { $0.id == id }?.notice }
         for scenario in world.all { if let document = scenario.document(id) { return document } }
         return nil
     }
@@ -99,7 +138,7 @@ public struct Game: Sendable {
 
     public var disk: Int { state.hardware.disk + (has(.deckSpace) ? 2 : 0) }
     public var diskUsed: Int { state.deck.reduce(0) { $0 + $1.size } }
-    public var memoryUsed: Int { state.run?.running.reduce(0) { $0 + $1.program.footprint } ?? 0 }
+    public var memoryUsed: Int { state.nursery.memory + (state.run?.running.reduce(0) { $0 + $1.program.footprint } ?? 0) }
 
     /// Ticks until each running program is done, by program id.
     public var ticksLeft: [Int: Int] { state.run?.schedule(on: state.hardware.cores) ?? [:] }
@@ -127,6 +166,7 @@ public struct Game: Sendable {
     }
 
     public func holdsRecord(_ node: NodeID) -> Bool {
+        if scenario.isMain && state.ending != nil { return false }
         guard node == scenario.recordNode, state.run?.hasRecord == false else { return false }
         // Whoever has guessed right may still want to read it.
         return scenario.inquiry == nil ? !isDone(scenario) : !state.library.contains(scenario.recordDocument)
@@ -200,6 +240,10 @@ public struct Game: Sendable {
     /// Why an action is not possible right now. `nil` if it is.
     public func objection(to action: Action) -> String? {
         switch action {
+        case .archive(let action): return objectionToArchive(action)
+        case .agent(let action): return objectionToAgent(action)
+        case .city(let action): return objectionToCity(action)
+        case .workshop(let action): return objectionToWorkshop(action)
         case .read(let id):
             return state.library.contains(id) ? nil : "You do not have that file."
         case .build(let payload, let mask, let delivery):
@@ -233,6 +277,9 @@ public struct Game: Sendable {
             return state.phase == .desk ? nil : "Not from here."
         case .move(let node): return objectionToMove(node)
         case .wait: return state.phase == .run ? nil : "Not from here."
+        case .delayPulse(let id):
+            guard let inspection = inspectMachine(id) else { return "No such machine here." }
+            return inspection.delayPending ? inspection.delayWarning : nil
         case .browse:
             guard let run = state.run, state.phase == .run else { return "Not from here." }
             if !documents(at: run.position).isEmpty { return nil }
@@ -254,7 +301,7 @@ public struct Game: Sendable {
             guard let id else { return state.memories.isEmpty ? nil : "Something has to go." }
             return state.memories.contains(id) ? nil : "You no longer have that."
         case .deliver(let id):
-            guard state.phase == .verdict else { return "You have nothing to deliver." }
+            guard state.phase == .verdict, state.ending == nil else { return "You have nothing to deliver." }
             return scenario.endings.contains { $0.id == id } ? nil : "Nobody by that name wants it."
         }
     }
@@ -272,10 +319,11 @@ public struct Game: Sendable {
             } } }
         case .run:
             all = [.wait, .browse, .jackOut] + scenario.nodes.map { .move($0.id) }
+            all += localMachineIDs.map(Action.delayPulse)
             for program in state.deck { all += scenario.nodes.map { .use(program.id, at: $0.id) } + [.stop(program.id)] }
         case .flatline: all = state.memories.isEmpty ? [.forget(nil)] : state.memories.map { .forget($0) }
         case .verdict: all = scenario.endings.map { .deliver($0.id) }
-        case .epilogue: all = []
+        case .epilogue: all = [.city(.resume)]
         }
         return all.filter { objection(to: $0) == nil }
     }
@@ -336,6 +384,59 @@ public struct Game: Sendable {
 
     // MARK: Desk
 
+    private mutating func workshop(_ action: WorkshopAction, _ events: inout [Event]) {
+        switch action {
+        case .repair(let name, let repair):
+            state.workshop.pet = Companion(name: name, repair: repair)
+            state.workshop.notice(state.machineEvidence)
+        case .save(let circuit): state.workshop.blueprint = circuit
+        case .package(var circuit):
+            circuit.packed = circuit.gates.count
+            state.workshop.component = circuit
+        case .compile(let circuit):
+            let id = takeProgramID()
+            state.deck.append(Program(id: id, circuit: circuit))
+        case .plant:
+            guard let item = stationProgram, let circuit = item.program.circuit, let id = localMachineIDs.first else { return }
+            state.workshop.station = Station(job: scenario.id, node: item.node, machine: id, circuit: circuit)
+            stop(item.id, &events)
+            pass(1, &events)
+        case .recall: state.workshop.station = nil
+        case .recharge:
+            startNewDay(&events)
+            state.workshop.station?.charge = 3
+        case .wire(let layout): state.workshop.home.layout = layout
+        case .install(let ice):
+            if state.workshop.home.firstInstalled == nil { state.workshop.home.firstInstalled = state.day }
+            state.workshop.home.deployments += 1
+            state.workshop.home.guardICE = ice
+            state.workshop.home.note(state.day, "\(ice.mark) Installed \(ice.eye.rawValue) → \(ice.response.rawValue)")
+        case .reply(let response): state.workshop.home.respond(response, day: state.day)
+        case .buyPass:
+            state.career.credits -= passPrice
+            state.workshop.market.passUntil = state.day + 1
+        case .buyChart:
+            guard let lead = marketLead else { return }
+            let choices = lead.neighbors(of: lead.start)
+            let node = choices[state.day % choices.count]
+            state.career.credits -= chartPrice
+            state.workshop.market.chartUntil = state.day + 1
+            state.workshop.market.chartJob = lead.id
+            state.workshop.market.rumour = node
+        case .sellChart:
+            if let lead = marketLead {
+                state.workshop.market.sold.insert(lead.id)
+                state.career.credits += buyerPrice
+            }
+        case .usePass(let node):
+            state.workshop.market.passUntil = 0
+            state.run?.locks[node] = 0
+            events.append(.unlocked(node))
+            make(noise: loudness(Balance.noise(.breaker)), at: node, &events)
+            pass(1, &events)
+        }
+    }
+
     private mutating func takeProgramID() -> Int {
         defer { state.nextProgram += 1 }
         return state.nextProgram
@@ -365,13 +466,33 @@ public struct Game: Sendable {
         state.career.credits += payday.credits
         state.career.reputation += payday.reputation
         if !payday.isNothing { events.append(.paid(payday)) }
+        if let station = state.workshop.station {
+            let returning = state.machineEvidence[station.job]?[station.machine] != nil
+            state.workshop.station?.advance(day: state.day, world: world, returning: returning)
+        }
         state.day += 1
+        if let greeting = state.nursery.individual?.returnToRow(day: state.day) { state.city.record(state.day, greeting) }
+        if state.archive.sanctuary != nil {
+            let home = state.workshop.home
+            let capacity = home.paused ? 0 : home.layout?.capacity ?? 0
+            let before = state.archive.sanctuary?.outpost
+            let weather = branchID
+            state.archive.sanctuary?.advance(day: state.day, capacity: capacity, mentor: state.workshop.pet,
+                                             lantern: state.archive.lantern, seed: weather)
+            if before == 0, let colony = state.archive.sanctuary, colony.outpost > 0 {
+                state.city.record(state.day, "Two lantern moths crossed the gate. First lights at " + colony.shore.settlement + ".")
+            }
+        }
+        if state.workshop.home.layout != nil {
+            state.workshop.home.advance(day: state.day, evidence: state.machineEvidence)
+        }
         state.phase = .desk
         state.run = nil
         state.flagged = []
         state.seen = state.seen.mapValues { max(0, $0 - Balance.forgottenPerDay) }.filter { $0.value > 0 }
         events.append(.dayPassed(state.day))
         add(mail, &events)
+        if let plan = state.city.changes.last, plan.day == state.day { add([plan.id], &events) }
     }
 
     /// Everything anybody has reason to send you today.
@@ -382,7 +503,7 @@ public struct Game: Sendable {
     private mutating func choose(_ job: String?) {
         guard let next = world.scenario(job) else { return }
         state.job = job
-        scenario = next
+        scenario = next.surveyedPlan(state.city)
     }
 
     private mutating func buy(_ ware: Ware, _ events: inout [Event]) {
@@ -401,6 +522,10 @@ public struct Game: Sendable {
     }
 
     private mutating func jackIn(_ events: inout [Event]) {
+        if outdatedPlan {
+            state.city.observed = state.city.changes.last
+            choose(state.job)
+        }
         var ice: [Ice] = []
         for spec in scenario.ice where spec.fromDay <= state.day {
             // Never start on top of the player or right next door.
@@ -411,6 +536,7 @@ public struct Game: Sendable {
         let locks = scenario.nodes.filter { $0.lock > 0 }.map { ($0.id, $0.lock) }
         state.run = Run(position: scenario.start, locks: Dictionary(uniqueKeysWithValues: locks), ice: ice,
                         visited: [scenario.start])
+        state.enterRow()
         state.phase = .run
         state.runs += 1
         events.append(.jackedIn(scenario.start))
@@ -463,7 +589,10 @@ public struct Game: Sendable {
             // A Lull also covers up what your own programs are doing.
             else { others.contains { $0.stage != .holding && $0.program.payload != .lull } ? nil : "Nothing there to quiet." }
         case .surveyor:
-            if !isDark { "You know your way around here." }
+            if let circuit = program.circuit {
+                if !circuit.valid || node != run.position || localMachineIDs.isEmpty { "Set up beside a machine." }
+                else { nil }
+            } else if !isDark { "You know your way around here." }
             // A planted one stays and watches.
             else { insight < .surveyed || program.delivery == .delayed ? nil : "You know that place." }
         }
@@ -499,7 +628,7 @@ public struct Game: Sendable {
             state.run?.haul.loot += echo.haul.loot
             if let memory = echo.memory { state.memories.append(memory) }
             for old in echo.programs {
-                state.deck.append(Program(id: takeProgramID(), old.payload, old.mask, old.delivery, isGift: true))
+                state.deck.append(old.recovered(id: takeProgramID()))
             }
             events.append(.echoReached(version: echo.version, memory: echo.memory))
         }
@@ -535,6 +664,10 @@ public struct Game: Sendable {
     private mutating func jackOut(_ events: inout [Event]) {
         guard let run = state.run else { return }
         events.append(.jackedOut(run.position, withRecord: run.hasRecord))
+        state.nursery.cancel()
+        state.keepRecordings(from: run, in: scenario)
+        if !scenario.isPractice { state.archive.observe(scenario.id, run: run, evidence: state.machineEvidence) }
+        if !scenario.isPractice, scenario.machines != nil { state.workshop.notice(state.machineEvidence) }
         if run.hasRecord { add([scenario.recordDocument], &events) }
         let payday = cashIn(run)
         if run.hasRecord, scenario.terms == nil, scenario.inquiry == nil {
@@ -562,6 +695,7 @@ public struct Game: Sendable {
             if run.isClean { payday.clean = terms.bonus }
             state.career.done[scenario.id] = state.day
         }
+        if scenario.id == "pawnshop" { payday.tips += state.city.finish(run, day: state.day, survived: true) }
         payday.haul = worth(run.haul.loot)
         state.career.sold.formUnion(run.haul.loot)
         for node in run.visited where state.career.places.insert(place(node)).inserted { payday.places += Balance.reputationPerPlace }
@@ -601,7 +735,7 @@ public struct Game: Sendable {
         case .breaker: Double(Balance.breakerWork - (has(.nimble) ? Balance.nimbleSaves : 0))
         case .leech: Double(holdsRecord(node) ? Balance.recordWork : loot(at: node).isEmpty ? Balance.leechWork : Balance.lootWork)
         case .lull: 0.0
-        case .surveyor: Double(Balance.surveyWork)
+        case .surveyor: Double(program.circuit?.work ?? Balance.surveyWork)
         }
         if program.mask == .drift { work *= Balance.driftFactor }
         if program.delivery == .relay, program.payload != .lull { work += Double(Balance.relayWork) }
@@ -706,7 +840,7 @@ public struct Game: Sendable {
 
     /// A Surveyor has seen it all. A planted one stays, to see who comes by.
     private mutating func lookAround(_ item: Running, _ events: inout [Event]) {
-        let stays = item.program.delivery == .delayed
+        let stays = item.program.delivery == .delayed || item.program.circuit != nil
         guard stays || insight(item.node) < .surveyed, state.familiarity(item.program) != .blocked else { return fizzle(item, &events) }
         announce(item.program, at: item.node, &events)
         survey(item.node, &events)
@@ -777,6 +911,15 @@ public struct Game: Sendable {
         events.append(.ticked(run.tick))
 
         compute(&events)
+        if let machines = scenario.machines {
+            let evidence = state.machineEvidence[scenario.id] ?? [:]
+            state.run?.readMachines(machines, evidence: evidence, &events)
+        }
+        if state.nursery.busy {
+            let sample = localMachineIDs.first.flatMap { state.run?.machineLogs[$0]?.readings.last }
+            state.nursery.tick(day: state.day, cores: state.hardware.gpu, sample: sample)
+        }
+        state.moveRival()
         moveIce(&events)
         springTraps(&events)
         checkContact(&events)
@@ -882,6 +1025,8 @@ public struct Game: Sendable {
 
     private mutating func reboot(losing memory: String?, _ events: inout [Event]) {
         guard let run = state.run else { return }
+        if state.nursery.busy { state.nursery.individual?.hurt(day: state.day); state.nursery.cancel() }
+        if scenario.id == "pawnshop" { _ = state.city.finish(run, day: state.day, survived: false) }
         if let old = state.echo { events.append(.echoLost(memory: old.memory)) }
         state.memories.removeAll { $0 == memory }
         // What the last one was carrying is back where it came from. What this one was carrying stays with it.

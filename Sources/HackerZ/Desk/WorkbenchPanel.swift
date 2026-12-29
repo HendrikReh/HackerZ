@@ -149,7 +149,10 @@ struct WorkbenchPanel: View {
         VStack(spacing: 1) {
             ForEach(session.state.deck) { program in
                 HStack(spacing: 8) {
-                    Button { edit(program) } label: {
+                    Button {
+                        if let circuit = program.circuit { session.openWorkshop(.scope, circuit: circuit) }
+                        else { edit(program) }
+                    } label: {
                         HStack(spacing: 8) {
                             Image(systemName: Part(program.payload).symbol).frame(width: 18).foregroundStyle(Theme.cyan)
                             Text(program.name)

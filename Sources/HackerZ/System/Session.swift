@@ -36,7 +36,7 @@ final class Session {
     /// The job on the screen. Like everything here it lags behind the game while its events are played out.
     private(set) var scenario: Scenario
     /// One for every job. They take turns in the one 3D view.
-    @ObservationIgnored private let scenes: [String: MatrixScene]
+    private var scenes: [String: MatrixScene]
     /// Where you are when you are not inside.
     let flat: Flat
     let widgets: WidgetBoard
@@ -63,6 +63,8 @@ final class Session {
     private(set) var endingsSeen: Set<String>
     /// Lags behind the game while its events are played out.
     private(set) var shownPhase: GameState.Phase
+    private(set) var shownTick = 0
+    private(set) var readings: [String: [MachineReading]] = [:]
     private(set) var shownTrace = 0
     private(set) var shownCredits: Int
     /// What last night was worth, until you have seen it.
@@ -77,6 +79,18 @@ final class Session {
     var asksForNewGame = false
     var showsHelp = false
     var showsSettings = false
+    var showsWorkshop = false
+    var workshopPage = WorkshopView.Page.deck
+    var scopeDraft: Circuit?
+
+    func openWorkshop(_ page: WorkshopView.Page, circuit: Circuit? = nil) {
+        guard course == nil, !isPlayingOut else { return }
+        isWaitingOn = false
+        objection = nil
+        workshopPage = page
+        scopeDraft = circuit
+        showsWorkshop = true
+    }
     /// Jacking in without a single program is allowed, but hardly ever meant.
     var asksToGoUnarmed = false
     var openDocument: String? { didSet { if openDocument != nil { leftTab = .files } } }
@@ -155,6 +169,7 @@ final class Session {
         isAtStart = options.demo == nil
         hasGame = saved != nil
         openDocument = saved == nil ? "contract" : nil
+        refreshRow()
         sound.start()
         settle()
         if game.state.phase == .run { say("Back where you left off.", Theme.dim) }
@@ -186,6 +201,17 @@ final class Session {
 
     // MARK: The start screen
 
+    // The survey belongs to the save. Only rebuild the changed network,
+    // leaving the flat, the camera effect and the RealityView in place.
+    private func refreshRow() {
+        guard let job = jobs.first(where: { $0.id == "pawnshop" }), let old = scenes[job.id] else { return }
+        let plan = game.charted(job)
+        guard !old.matches(plan) else { return }
+        let next = MatrixScene(plan, mood: old.mood, flat: flat)
+        next.reducesMotion = old.reducesMotion
+        scenes[job.id] = next
+    }
+
     func continueGame() {
         isAtStart = false
         settle()
@@ -193,8 +219,8 @@ final class Session {
 
     /// Starts a new game, but asks first if that would erase something.
     func newGame() {
-        let isUntouched = state.runs == 0 && state.day == 1 && state.deck.isEmpty
-        if hasGame, !isUntouched, state.phase != .epilogue { asksForNewGame = true } else { startAgain() }
+        let isUntouched = state.runs == 0 && state.day == 1 && state.deck.isEmpty && state.workshop == Workshop() && state.archive == Archive()
+        if hasGame, !isUntouched { asksForNewGame = true } else { startAgain() }
     }
 
     /// Loads the network the game goes on in, while you are still at the start.
@@ -353,16 +379,9 @@ final class Session {
             for _ in 0..<12 where isWaitingOn {
                 // One command for all of it is enough.
                 let events = await carryOut(.wait, isTyped: true)
-                if events.isEmpty || shownPhase != .run || isInDanger || events.contains(where: Self.isNews) { break }
+                if events.isEmpty || shownPhase != .run || isInDanger || events.contains(where: { $0.interruptsWaiting }) { break }
             }
             isWaitingOn = false
-        }
-    }
-
-    private static func isNews(_ event: HackerZCore.Event) -> Bool {
-        switch event {
-        case .ticked, .iceMoved, .noise: false
-        default: true
         }
     }
 
@@ -394,7 +413,13 @@ final class Session {
         if let words { say(words, Theme.dim, isCommand: true) }
         store()
         receipt = nil
+        if before.state.city.observed != state.city.observed {
+            scenario = game.scenario
+            refreshRow()
+        }
         guard !events.isEmpty else {
+            if shownPhase != state.phase { settle() }
+            shownCredits = state.career.credits
             if scenario.id != game.scenario.id {
                 scenario = game.scenario
                 if shownPhase == .desk { scene.rest(game) }
@@ -412,6 +437,8 @@ final class Session {
         if case .jackIn = action {
             lines = []
             shownTrace = 0
+            readings = [:]
+            shownTick = 0
             showsFiles = false
             if flat.seat != .middle {
                 flat.lean(to: .middle)
@@ -460,6 +487,8 @@ final class Session {
         shownPhase = game.state.phase
         scenario = game.scenario
         shownCredits = state.career.credits
+        shownTick = state.run?.tick ?? 0
+        readings = game.observations
         if let run = game.state.run { shownTrace = run.trace }
         let isInside = shownPhase == .run && !isAtStart
         sound.isInside = isInside
@@ -496,7 +525,11 @@ final class Session {
 
     private func count(_ event: HackerZCore.Event, _ before: Game) {
         switch event {
-        case .ticked(let tick): if before.leavesTrace(tick) { shownTrace += 1 }
+        case .machineReading(let sample):
+            readings[sample.id, default: []].append(sample)
+        case .ticked(let tick):
+            shownTick = tick
+            if before.leavesTrace(tick) { shownTrace += 1 }
         case .noise(let noise, _): shownTrace += noise
         case .caught: shownTrace += before.contactNoise
         default: break
@@ -513,16 +546,63 @@ final class Session {
 
     func startAgain() {
         guard !isPlayingOut else { return }
+        do { try switchCareer(.fresh) }
+        catch { saveProblem = "Career unchanged. \(error.localizedDescription)" }
+    }
+
+    enum CareerChoice {
+        case fresh, inherit(History), reopen(UUID)
+    }
+
+    func shelf() throws -> [SaveFile.Snapshot] { try file?.snapshots() ?? [] }
+
+    func switchCareer(_ choice: CareerChoice) throws {
+        guard let file, course == nil, !isPlayingOut else { throw CocoaError(.fileWriteUnknown) }
+        let seed = options.seed ?? UInt64.random(in: 1 ... .max)
+        var next: Game
+        switch choice {
+        case .fresh:
+            next = Game(main, jobs: jobs + leads, seed: seed)
+            next.apply(.play(Self.usualDifficulty))
+        case .inherit(let record):
+            guard let branch = Game(main, jobs: jobs + leads, seed: .random(in: 1 ... .max), inheriting: record)
+            else { throw HistoryFile.Problem.malformed }
+            next = branch
+            next.apply(.play(Self.usualDifficulty))
+        case .reopen(let id):
+            next = Game(main, jobs: jobs + leads, state: try file.reopen(id))
+        }
+        try file.switchCareer(to: next.state)
+        typed?.cancel()
+        typed = nil
+        isWaitingOn = false
+        prompt = ""
+        history = []
+        recalled = nil
+        completions = nil
+        theories = [:]
+        scopeDraft = nil
+        wished = nil
+        showsFiles = false
+        isTyping = false
+        showsWorkshop = false
+        saveProblem = nil
+        leftTab = .files
+        rightTab = .bench
         isAtStart = false
         hasGame = true
-        game = Game(main, jobs: jobs + leads, seed: options.seed ?? .random(in: 1 ... .max))
-        game.apply(.play(Self.usualDifficulty))
+        game = next
+        scenario = next.scenario
+        adviser = Adviser(joining: next)
+        house = House(joining: next)
+        refreshRow()
         receipt = nil
         lines = []
         armed = nil
         objection = nil
-        openDocument = "contract"
-        store()
+        openDocument = nil
+        shownTrace = state.run?.trace ?? 0
+        flat.lean(to: .middle)
         settle()
     }
 
@@ -625,6 +705,9 @@ final class Session {
         case .escape: armed = nil; objection = nil
         case .space: perform(.wait)
         case "w": waitForNews()
+        case "i": openWorkshop(.scope)
+        case "d":
+            if let id = game.localMachineIDs.first { perform(.delayPulse(id)) }
         case "x": if let last = state.run?.running.last { perform(.stop(last.id)) }
         case "b": perform(.browse)
         case "j": perform(.jackOut)
@@ -653,7 +736,8 @@ final class Session {
         isWaitingOn = false
         typed = Task { [before = typed] in
             await before?.value
-            while isPlayingOut { try? await Task.sleep(for: .milliseconds(20)) }
+            while isPlayingOut && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(20)) }
+            guard !Task.isCancelled else { return }
             await follow(input)
         }
     }
@@ -724,6 +808,8 @@ final class Session {
 
     private func narrate(_ event: HackerZCore.Event) {
         switch event {
+        case .machineReading(let reading):
+            if reading.isLit || reading.intervention != nil { say(reading.id + " • " + reading.summary, Theme.cyan) }
         case .jackedIn: say("\(Self.label(state.version)) is in. The city goes quiet.", Theme.cyan)
         case .jackedOut(let node, let record): say(record ? "Out through the \(name(node)), with \(scenario.prizeName)." : "Out through the \(name(node)).", Theme.green)
         case .found(let ids): for id in ids { say("Found: \(game.document(id)?.title ?? id)", Theme.green) }

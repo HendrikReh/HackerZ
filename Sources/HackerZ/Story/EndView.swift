@@ -19,10 +19,12 @@ struct EndView: View {
                         result
                         endings
                         HStack(spacing: 10) {
-                            Button("Start Screen") { stage.goToStart() }.buttonStyle(NeonButton(isLarge: true)).keyboardShortcut(.defaultAction)
-                            Button("New Game") { session.newGame() }.buttonStyle(NeonButton(color: Theme.dim, isLarge: true))
+                            Button("Return to city") { session.perform(.city(.resume)) }.buttonStyle(NeonButton()).keyboardShortcut(.defaultAction)
+                            Button("Start Screen") { stage.goToStart() }.buttonStyle(NeonButton(color: Theme.dim))
+                            Button("New Game") { session.newGame() }.buttonStyle(NeonButton(color: Theme.dim))
                         }
                         .padding(.top, 6)
+                        Text("Workshop → City for commissions or to revisit this ending.").font(Theme.small).foregroundStyle(Theme.dim)
                     }
                     .frame(width: 400)
                     .opacity(step > 2 ? 1 : 0)
@@ -65,11 +67,13 @@ struct EndView: View {
     }
 
     private var result: some View {
-        let state = session.state, deaths = state.version - 1
+        let state = session.state
+        let score = state.city.closing ?? FerryRow.Closing(state, jobs: session.jobs)
+        let deaths = score.version - 1
         return Panel(title: "How you did") {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 18, verticalSpacing: 9) {
-                row("Time", "\(count(state.day, "day")), \(count(state.runs, "run"))")
-                row("You are now", "\(Session.label(state.version)), \(deaths == 0 ? "never died" : "died \(deaths == 1 ? "once" : "\(deaths) times")")", deaths == 0 ? Theme.green : Theme.text)
+                row("Time", "\(count(score.day, "day")), \(count(score.runs, "run"))")
+                row("You are now", "\(Session.label(score.version)), \(deaths == 0 ? "never died" : "died \(deaths == 1 ? "once" : "\(deaths) times")")", deaths == 0 ? Theme.green : Theme.text)
                 if let escape = state.escape {
                     row("Last run", count(escape.ticks, "tick"))
                     row("Way out", session.name(escape.exit))
@@ -77,9 +81,9 @@ struct EndView: View {
                         escape.trace >= Balance.lockdownTrace ? Theme.red : escape.trace >= 60 ? Theme.amber : Theme.green)
                 }
                 if let pay = ending?.pays { row("You were paid", pay.inCredits, Theme.amber) }
-                row("You own", "\(state.career.credits.inCredits), and \(session.jobs.count { session.game.isDone($0) }) of \(session.jobs.count) small jobs done")
-                row("They call you", "\(state.career.rank.name), \(state.career.reputation) reputation")
-                row("Remembered", "\(state.memories.count) of \(session.scenario.memories.count) memories")
+                row("You own", "\(score.credits.inCredits), and \(score.jobs) of \(session.jobs.count) small jobs done")
+                row("They call you", "\(Rank(reputation: score.reputation).name), \(score.reputation) reputation")
+                row("Remembered", "\(score.memories) of \(session.scenario.memories.count) memories")
             }
         }
     }

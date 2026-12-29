@@ -71,7 +71,7 @@ public struct Player: Sendable {
             else { continue }
             expanded += 1
             let spoken = phrase.map(Action.say).flatMap { current.objection(to: $0) == nil ? $0 : nil }
-            for action in current.options().filter({ !$0.isStop && allowed($0) }) + [spoken].compactMap({ $0 }) {
+            for action in current.options().filter({ !$0.isExperiment && !$0.isStop && allowed($0) }) + [spoken].compactMap({ $0 }) {
                 var next = current
                 let events = next.apply(action)
                 let hurt = events.contains {
@@ -94,6 +94,7 @@ public struct Player: Sendable {
 
 extension Action {
     /// Good players do not start what they are going to stop.
+    fileprivate var isExperiment: Bool { if case .delayPulse = self { true } else { false } }
     fileprivate var isStop: Bool { if case .stop = self { true } else { false } }
 }
 
@@ -227,8 +228,17 @@ extension Player {
 extension Player {
     /// Takes the job, reads the clues on the way, talks to the door and leaves with what it came for.
     /// Only knows what it has read.
-    public mutating func work(on job: Scenario, limit: Int = 60_000) -> Bool {
-        guard goBackIn(job, with: [(.breaker, .drift, .delayed), (.leech, .drift, .direct), (.lull, .drift, .direct), (.lull, .bare, .direct)]) else { return false }
+    public mutating func work(on job: Scenario, limit: Int = 60_000, scope: Circuit? = nil) -> Bool {
+        var tools: [(Payload, Mask, Delivery)] = [(.leech, .drift, .direct), (.lull, .drift, .direct), (.lull, .bare, .direct)]
+        if scope == nil { tools.insert((.breaker, .drift, .delayed), at: 0) }
+        guard goBackIn(job, with: tools) else { return false }
+        if let scope {
+            perform(.workshop(.compile(scope)))
+            guard let item = game.state.deck.last, item.circuit == scope else { return false }
+            perform(.use(item.id, at: job.start))
+            for _ in 0..<5 { perform(.wait) }
+            perform(.stop(item.id))
+        }
         let vault = job.vault.node, doors = doors(to: job.recordNode)
         let sensible = only(breaking: doors.subtracting([vault]), copying: job.recordNode)
         for clue in job.vault.clues ?? [] {

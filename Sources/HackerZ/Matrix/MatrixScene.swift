@@ -64,6 +64,7 @@ final class MatrixScene {
     @ObservationIgnored private var ice: [String: Entity] = [:]
     @ObservationIgnored private var steps: [String: ModelEntity] = [:]
     /// A small light for every running program, at the node it works on.
+    @ObservationIgnored private var indicator: ModelEntity?
     @ObservationIgnored private var lamps: [Entity] = []
     @ObservationIgnored private var you: Entity?
     @ObservationIgnored private var record: Entity?
@@ -145,9 +146,41 @@ final class MatrixScene {
         look = .of(scenario)
     }
 
+    func matches(_ plan: Scenario) -> Bool {
+        scenario.nodes.map(\.position) == plan.nodes.map(\.position) && scenario.edges.count == plan.edges.count
+    }
+
     func position(_ node: NodeID) -> SIMD3<Float> {
         guard let p = scenario.node(node)?.position, p.count == 3 else { return .zero }
         return [p[0], p[1], p[2]]
+    }
+
+    /// Invert Viewpoint.project. Intersect the ray with two short cylinders
+    /// in model space so batching the metal does not cost us picking.
+    func pick(_ point: CGPoint, in size: CGSize, game: Game) -> NodeID? {
+        guard size.height > 0 else { return nil }
+        let screen = Float(size.height) / 2 / tan(Viewpoint.fieldOfView * .pi / 360)
+        let x = Float(point.x - size.width / 2) / screen, y = Float(size.height / 2 - point.y) / screen
+        let axes = view.axes, ray = axes.forward + x * axes.right + y * axes.up
+        let horizontal = SIMD2(ray.x, ray.z), length = length_squared(horizontal)
+        guard length > 0, ray.y < 0 else { return nil }
+        var best = Float.infinity, target: NodeID?
+        for node in scenario.nodes where game.insight(node.id) > .none {
+            let origin = (view.eye - position(node.id)) / Self.size
+            let offset = SIMD2(origin.x, origin.z)
+            let middle = -dot(offset, horizontal) / length
+            let miss = length_squared(offset + horizontal * middle)
+            func test(_ radius: Float, bottom: Float, top: Float) {
+                guard miss <= radius * radius else { return }
+                let span = sqrt((radius * radius - miss) / length)
+                let entry = max(middle - span, (top - origin.y) / ray.y)
+                let exit = min(middle + span, (bottom - origin.y) / ray.y)
+                if entry > 0, entry <= exit, entry < best { best = entry; target = node.id }
+            }
+            test(1.3, bottom: -1.24, top: -0.98)
+            test(0.82, bottom: -0.98, top: 0.32)
+        }
+        return target
     }
 
     /// The edge of its platform that is closest to you. Names stand there.
@@ -577,6 +610,9 @@ final class MatrixScene {
         placeICE(run.ice.filter { game.sense($0) == .seen }.map { ($0.id, $0.kind, $0.position) })
         placeRumours(game)
         removeLamps()
+        for reading in game.observations.values.compactMap(\.last) where reading.tick == run.tick {
+            indicate(reading)
+        }
         lamps = run.running.enumerated().map { index, item in
             let lamp = ModelEntity(mesh: .generateBox(size: 0.3), materials: [paint(item.program.payload.color, item.stage == .waiting ? 0.5 : 1)])
             lamp.position = position(item.node) + [1.5, Self.deck + 0.5 + Float(index) * 0.5, 0.7]
@@ -631,7 +667,19 @@ final class MatrixScene {
         icePositions = ice.mapValues(\.position)
     }
 
+    private func indicate(_ reading: MachineReading) {
+        guard let node = latest?.observedNode(for: reading.id) else { return }
+        if indicator == nil {
+            let bulb = ModelEntity(mesh: .generateSphere(radius: 0.21), materials: [paint(Theme.amber, 1)])
+            root.addChild(bulb)
+            indicator = bulb
+        }
+        indicator?.position = position(node) + [-1.25, Self.deck + 0.85, 0.45]
+        indicator?.isEnabled = reading.isLit
+    }
+
     private func removeLamps() {
+        indicator?.isEnabled = false
         for lamp in lamps { lamp.removeFromParent() }
         spinners.removeAll { spinner in lamps.contains(spinner.part) }
         lamps = []
@@ -937,7 +985,12 @@ final class MatrixScene {
         case .iceMoved(let id, _, let node):
             hideSteps()
             if let piece = ice[id] { glide(piece, to: place(of: id, at: node), 0.34) }
-        case .ticked: await rest(0.2)
+        case .ticked:
+            indicator?.isEnabled = false
+            await rest(0.2)
+        case .machineReading(let sample):
+            indicate(sample)
+            await rest(0.22)
         case .started(let program, let node):
             shoot(at: node, program.payload)
             await rest(0.3)

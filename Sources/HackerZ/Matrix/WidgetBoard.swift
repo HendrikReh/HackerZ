@@ -53,6 +53,11 @@ final class WidgetBoard {
     /// The space the widgets share, in the window.
     var ground = CGRect.zero { didSet { if ground.size != oldValue.size { tallest = [:] } } }
     var area: CGSize { ground.size }
+    // Render glyphs at the final point size. Use the same dimensions for
+    // the camera's exclusion rectangles and the movable panels.
+    var zoom: CGFloat { min(1.5, max(1, min(area.width / 1440, area.height / 880))) }
+    var caption: Font { .system(size: 11.5 * zoom, design: .monospaced) }
+    var heading: Font { .system(size: 12 * zoom, weight: .semibold, design: .monospaced) }
     /// How high each of them has been in a window of this size. It only grows, or the network would move with every word in them.
     private var tallest: [Widget: CGFloat] = [:]
     /// Clears the view for a moment without forgetting anything.
@@ -86,7 +91,7 @@ final class WidgetBoard {
         let shown = isCleared ? [] : Widget.allCases.filter(isShown)
         guard shown.isEmpty || !tallest.isEmpty else { return nil }
         // Where you are changes with every step. In a large window it gets the space for a long text right away.
-        let sizes = shown.map { CGSize(width: $0.width, height: max(tallest[$0] ?? 0, $0 == .here ? area.height * 0.15 : 0)) }
+        let sizes = shown.map { CGSize(width: $0.width * zoom, height: max(tallest[$0] ?? 0, $0 == .here ? area.height * 0.15 : 0)) }
         let corners = FreeLayout.corners(of: sizes, shown.map { FreeLayout.Spot(home: $0.home, place: place(of: $0)) }, in: area)
         return zip(corners, sizes).map { CGRect(origin: $0, size: $1).offsetBy(dx: ground.minX, dy: ground.minY) }
     }
@@ -182,7 +187,7 @@ struct WidgetFrame<Content: View>: View {
             content
         }
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 11)
-        .frame(width: widget.width, alignment: .leading)
+        .frame(width: widget.width * board.zoom, alignment: .leading)
         .background(Theme.panel.opacity(0.88))
         .overlay(alignment: .topLeading) { Rectangle().fill(accent).frame(width: 26, height: 2) }
         .overlay { Rectangle().strokeBorder(drag == nil ? Theme.line : accent, lineWidth: 1) }
@@ -199,7 +204,7 @@ struct WidgetFrame<Content: View>: View {
 
     private var heading: some View {
         HStack(spacing: 6) {
-            Text((title ?? widget.title).uppercased()).font(Theme.heading).kerning(1.2).foregroundStyle(accent).lineLimit(1)
+            Text((title ?? widget.title).uppercased()).font(board.heading).kerning(1.2).foregroundStyle(accent).lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             if widget.canHide {
@@ -211,7 +216,7 @@ struct WidgetFrame<Content: View>: View {
                 .accessibilityLabel("Hide \(widget.title)")
             }
         }
-        .frame(height: 18)
+        .frame(height: 18 * board.zoom)
         .contentShape(Rectangle())
         .pointerStyle(drag == nil ? .grabIdle : .grabActive)
         .gesture(

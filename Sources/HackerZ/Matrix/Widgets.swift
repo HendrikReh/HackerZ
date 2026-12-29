@@ -10,15 +10,15 @@ struct GoalWidget: View {
         WidgetFrame(widget: .goal, board: session.widgets, title: session.scenario.inquiry.map { "Case \($0.title)" }, accent: Theme.violet) {
             VStack(alignment: .leading, spacing: 4) {
                 if let inquiry = session.scenario.inquiry {
-                    Text(inquiry.question).font(Theme.small).fixedSize(horizontal: false, vertical: true)
+                    Text(inquiry.question).font(session.widgets.caption).fixedSize(horizontal: false, vertical: true)
                     let facts = session.game.facts(of: session.scenario).count, papers = session.game.documents(at: session.state.run?.position ?? "").count
-                    Text("\(facts) \(facts == 1 ? "fact" : "facts") so far" + (papers > 0 ? ", more right here" : "")).font(Theme.small).foregroundStyle(papers > 0 ? Theme.green : Theme.dim)
+                    Text("\(facts) \(facts == 1 ? "fact" : "facts") so far" + (papers > 0 ? ", more right here" : "")).font(session.widgets.caption).foregroundStyle(papers > 0 ? Theme.green : Theme.dim)
                         .help("Type \"case\" in the terminal, or open the case book at your desk.")
                 } else {
                     step("Copy \(session.scenario.prizeName)", isDone: hasRecord || session.game.isDone(session.scenario))
                 }
                 ForEach(session.game.knownLoot) { loot in
-                    Label("\(session.name(loot.node)): \(loot.worth.inCredits)", systemImage: "bag").font(Theme.small).foregroundStyle(Theme.amber)
+                    Label("\(session.name(loot.node)): \(loot.worth.inCredits)", systemImage: "bag").font(session.widgets.caption).foregroundStyle(Theme.amber)
                         .help("\(loot.name.prefix(1).uppercased() + loot.name.dropFirst()). Not needed, but somebody would pay for it.")
                 }
                 if session.scenario.inquiry == nil { step("Leave through an exit", isDone: false) }
@@ -26,7 +26,7 @@ struct GoalWidget: View {
                 if let echo = session.game.echo {
                     let haul = session.game.worth(echo.haul.loot)
                     Label("\(Session.label(echo.version)) lies at \(session.name(echo.node))", systemImage: "figure.fall")
-                        .font(Theme.small).foregroundStyle(Theme.violet)
+                        .font(session.widgets.caption).foregroundStyle(Theme.violet)
                         .help("Go there to get back its programs\(echo.memory.map { " and \"\(session.memoryTitle($0))\"" } ?? "")\(haul > 0 ? " and \(haul.inCredits)" : "").")
                 }
             }
@@ -35,7 +35,7 @@ struct GoalWidget: View {
 
     private func step(_ text: String, isDone: Bool) -> some View {
         Label(text, systemImage: isDone ? "checkmark.square.fill" : "square")
-            .font(Theme.small).foregroundStyle(isDone ? Theme.green : Theme.text)
+            .font(session.widgets.caption).foregroundStyle(isDone ? Theme.green : Theme.text)
             .accessibilityLabel("\(text), \(isDone ? "done" : "still to do")")
     }
 }
@@ -49,12 +49,12 @@ struct MapWidget: View {
             // Moves with the ICE in the big view.
             let ice = session.scene.icePositions
             Canvas { context, size in draw(in: &context, size, ice) }
-                .frame(height: 118)
+                .frame(height: 118 * session.widgets.zoom)
                 .accessibilityHidden(true)
             if session.game.isDark {
                 let drawn = session.scenario.nodes.count { session.game.insight($0.id) == .surveyed }, open = session.game.looseEnds(in: session.scenario).count
                 // How much there is altogether is nothing one could know.
-                Text("\(drawn) \(drawn == 1 ? "place" : "places"), \(open) loose \(open == 1 ? "end" : "ends")").font(Theme.small).foregroundStyle(Theme.dim)
+                Text("\(drawn) \(drawn == 1 ? "place" : "places"), \(open) loose \(open == 1 ? "end" : "ends")").font(session.widgets.caption).foregroundStyle(Theme.dim)
             }
         }
     }
@@ -136,13 +136,13 @@ struct NextWidget: View {
         WidgetFrame(widget: .next, board: session.widgets, isLit: session.isLit(.next)) {
             let rows = rows
             VStack(alignment: .leading, spacing: 3) {
-                if rows.isEmpty { Text("Nothing you know of.").font(Theme.small).foregroundStyle(Theme.dim) }
+                if rows.isEmpty { Text("Nothing you know of.").font(session.widgets.caption).foregroundStyle(Theme.dim) }
                 ForEach(rows) { row in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("\(row.ticks)").foregroundStyle(Theme.dim).frame(width: 16, alignment: .trailing)
+                        Text("\(row.ticks)").foregroundStyle(Theme.dim).frame(width: 16 * session.widgets.zoom, alignment: .trailing)
                         Text(row.text).foregroundStyle(row.color).lineLimit(1).truncationMode(.tail).help(row.text)
                     }
-                    .font(Theme.small)
+                    .font(session.widgets.caption)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("In \(row.ticks) \(row.ticks == 1 ? "tick" : "ticks"): \(row.text)")
                 }
@@ -201,6 +201,11 @@ struct SystemWidget: View {
                         .help("AI programs do not run without one.")
                 }
                 memory(hardware.memory)
+                if session.state.nursery.busy {
+                    let lab = session.state.nursery
+                    Text(lab.watching ? "Nib • watching here" : "Nib • \(lab.remaining) GPU work left")
+                        .font(session.widgets.caption).foregroundStyle(Theme.violet)
+                }
                 running
             }
             .disabled(session.isPlayingOut)
@@ -218,12 +223,13 @@ struct SystemWidget: View {
             }
             Text(amount).foregroundStyle(count == 0 ? Theme.dim : Theme.text)
         }
-        .font(Theme.small)
+        .font(session.widgets.caption)
         .accessibilityElement(children: .combine)
     }
 
     private func memory(_ total: Int) -> some View {
         let used = (session.state.run?.running ?? []).flatMap { Array(repeating: $0.program.payload.color, count: $0.program.footprint) }
+            + Array(repeating: Theme.violet, count: session.state.nursery.memory)
         return HStack(spacing: 5) {
             Text("MEM").foregroundStyle(Theme.dim)
             HStack(spacing: 2) {
@@ -233,7 +239,7 @@ struct SystemWidget: View {
             }
             Text("\(used.count) of \(total)")
         }
-        .font(Theme.small)
+        .font(session.widgets.caption)
         .help("Every running program takes up memory. What does not fit has to wait.")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Memory: \(used.count) of \(total) in use")
@@ -242,7 +248,7 @@ struct SystemWidget: View {
     @ViewBuilder private var running: some View {
         let left = session.game.ticksLeft
         if session.state.run?.running.isEmpty != false {
-            Text("Nothing is running.").font(Theme.small).foregroundStyle(Theme.dim)
+            if !session.state.nursery.busy { Text("Nothing is running.").font(session.widgets.caption).foregroundStyle(Theme.dim) }
         }
         ForEach(session.state.run?.running ?? []) { item in
             VStack(alignment: .leading, spacing: 3) {
@@ -268,11 +274,11 @@ struct SystemWidget: View {
                         }
                         .frame(height: 3)
                     }
-                    if let note = note(item) { Text(note).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(Theme.dim).lineLimit(1) }
+                    if let note = note(item) { Text(note).font(.system(size: 10.5 * session.widgets.zoom, design: .monospaced)).foregroundStyle(Theme.dim).lineLimit(1) }
                 }
                 .padding(.leading, 18)
             }
-            .font(Theme.small)
+            .font(session.widgets.caption)
         }
     }
 
@@ -305,7 +311,7 @@ struct KnowledgeWidget: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            .font(Theme.small)
+            .font(session.widgets.caption)
         }
         .help("Known parts make more noise, and in the end they are blocked. The ICE forgets a little every night.")
     }

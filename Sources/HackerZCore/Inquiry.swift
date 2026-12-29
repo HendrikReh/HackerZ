@@ -110,7 +110,8 @@ extension Game {
     /// What the city says about what you did yesterday.
     public var headlines: [String] {
         let jobs = world.jobs.filter { $0.inquiry == nil && state.career.done[$0.id] == state.day - 1 }.compactMap(\.terms?.aftermath)
-        return jobs + state.reports.filter { $0.day == state.day - 1 }.compactMap(headline)
+        let row = state.city.changes.last.flatMap { $0.day == state.day ? [$0.headline] : nil } ?? []
+        return row + jobs + state.reports.filter { $0.day == state.day - 1 }.compactMap(headline)
     }
 
     /// What came of it. `nil` until the next morning.

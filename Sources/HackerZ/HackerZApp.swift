@@ -155,6 +155,7 @@ struct RootView: View {
     @Bindable var session: Session
     let display: Display
     @Binding var showsAbout: Bool
+    @State private var panelZoom: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var systemReducesMotion
     private var reduceMotion: Bool { systemReducesMotion || session.options.isStill }
 
@@ -193,12 +194,16 @@ struct RootView: View {
         .foregroundStyle(Theme.text)
         .font(Theme.body)
         .tint(Theme.cyan)
+        .onGeometryChange(for: CGFloat.self) { min(1.45, Enlarged<EmptyView>.scale(in: $0.size)) } action: { panelZoom = $0 }
+        .sheet(isPresented: $session.showsWorkshop) {
+            WorkshopView(session: session).environment(\.panelZoom, panelZoom)
+        }
         .sheet(isPresented: $session.showsHelp) { HowToPlay() }
         .sheet(isPresented: $session.showsSettings, onDismiss: display.goOn) { SettingsView(main: stage.main, display: display) }
         .confirmationDialog("Start again from Z.01?", isPresented: $session.asksForNewGame) {
-            Button("Start Again", role: .destructive) { session.startAgain() }
+            Button("Start Again") { session.startAgain() }
         } message: {
-            Text("The game in progress is erased. This cannot be undone.")
+            Text("The current save stays in Workshop → Living Archive → Careers. A fresh career starts with no inheritance.")
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in session.sound.isInFront = true }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in session.sound.isInFront = false }

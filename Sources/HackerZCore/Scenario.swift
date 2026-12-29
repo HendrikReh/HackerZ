@@ -7,7 +7,7 @@ public struct Scenario: Codable, Sendable {
         public let name: String
         /// Picks the Blender model.
         public let model: String
-        public let position: [Float]
+        public internal(set) var position: [Float]
         /// How many times it must be broken before it opens. 0 is open.
         public var lock: Int = 0
         /// Staff badges mean something here.
@@ -31,6 +31,22 @@ public struct Scenario: Codable, Sendable {
         public let kind: IceKind
         public let loop: [NodeID]
         public var fromDay: Int = 1
+    }
+
+    struct MachineSpec: Codable, Sendable {
+        struct Channel: Codable, Sendable {
+            let period: Int
+            /// Zero pulses on multiples of the period. One pulses a tick later.
+            let offset: Int
+
+            var isValid: Bool { (1...4096).contains(period) && (0..<period).contains(offset) }
+            func pulses(at tick: Int) -> Bool { period > 0 && tick % period == offset }
+        }
+
+        let id: String
+        let node: NodeID
+        let a: Channel
+        let b: Channel
     }
 
     /// The vault opens to a word that depends on the weekday and a number that depends on the date.
@@ -174,9 +190,10 @@ public struct Scenario: Codable, Sendable {
     public let start: NodeID
     public let recordNode: NodeID
     public let recordDocument: String
-    public let nodes: [Node]
-    public let edges: [Edge]
+    public internal(set) var nodes: [Node]
+    public internal(set) var edges: [Edge]
     public let ice: [IceSpec]
+    let machines: [MachineSpec]?
     public let vault: Vault
     public let identities: [Identity]
     public var memories: [Memory]
@@ -281,7 +298,7 @@ extension Scenario {
     private enum CodingKeys: String, CodingKey {
         case key = "id", valuables = "loot"
         case title, prize, practice, dark, terms, inquiry, target, start, recordNode, recordDocument, nodes, edges, ice, vault
-        case identities, memories, relics, news, endings
+        case identities, memories, relics, news, endings, machines
     }
 
     /// Everything wrong with the content, in words. Empty means playable.
@@ -297,6 +314,16 @@ extension Scenario {
         unique(memories.map(\.id), "memory")
         unique(ice.map(\.id), "ICE")
         unique(loot.map(\.id), "loot")
+        if let machines {
+            check(machines.count <= 32, "More than 32 machines")
+            unique(machines.map(\.id), "machine")
+            for machine in machines {
+                check(!machine.id.allSatisfy(\.isWhitespace), "A machine needs an id")
+                check(known.contains(machine.node), "Machine \(machine.id) is nowhere")
+                check(machine.a.isValid, "Machine \(machine.id) has invalid timing for channel A")
+                check(machine.b.isValid, "Machine \(machine.id) has invalid timing for channel B")
+            }
+        }
         check(known.contains(start), "Start node \(start) does not exist")
         check(known.contains(recordNode), "Record node \(recordNode) does not exist")
         check(known.contains(vault.node), "Vault node \(vault.node) does not exist")

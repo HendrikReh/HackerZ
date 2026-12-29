@@ -160,7 +160,7 @@ public struct Adviser: Sendable {
     private func surroundings(_ game: Game, _ run: Run, _ book: Phrasebook) -> [Line] {
         var lines: [Line] = []
         let deck = game.state.deck, here = run.position, vault = game.scenario.vault.node
-        func has(_ payload: Payload) -> Bool { deck.contains { $0.payload == payload && game.state.familiarity($0) < .blocked } }
+        func has(_ payload: Payload) -> Bool { deck.contains { $0.circuit == nil && $0.payload == payload && game.state.familiarity($0) < .blocked } }
 
         if game.holdsRecord(here), !run.running.contains(where: { $0.program.payload == .leech }) {
             lines.append(Line(.advice, "take", has(.leech) ? Phrasebook.take : Phrasebook.takeNothing))

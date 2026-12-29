@@ -13,6 +13,10 @@ public struct GameState: Codable, Equatable, Sendable {
     }
 
     public internal(set) var phase = Phase.desk
+    public internal(set) var nursery = Nursery()
+    public internal(set) var archive = Archive()
+    public internal(set) var city = FerryRow()
+    public internal(set) var workshop = Workshop()
     public internal(set) var day = 1
     /// Z.01, Z.02 and so on.
     public internal(set) var version = 1
@@ -39,6 +43,8 @@ public struct GameState: Codable, Equatable, Sendable {
     public internal(set) var relicsTaken: Set<String> = []
     /// Your own maps of networks that nobody has shown you.
     public internal(set) var chart = Chart()
+    /// Recordings brought home, by job and then by machine.
+    public internal(set) var machineEvidence: [String: [String: MachineEvidence]] = [:]
     /// What you have told people, oldest first.
     public internal(set) var reports: [Report] = []
     public internal(set) var run: Run?
@@ -81,6 +87,14 @@ public struct Run: Codable, Equatable, Sendable {
     public internal(set) var ice: [Ice]
     /// What is in memory right now, in the order it was started.
     public internal(set) var running: [Running] = []
+    public internal(set) var rivalName: String?
+    public internal(set) var rivalNode: NodeID?
+    var metRivalFlag: Bool?
+    var metRival: Bool {
+        get { metRivalFlag == true }
+        set { metRivalFlag = newValue }
+    }
+    var machineLogs: [String: MachineLog] = [:]
     public internal(set) var lockdownAt: Int?
     public internal(set) var closedExits: Set<NodeID> = []
     public internal(set) var visited: Set<NodeID>
@@ -117,6 +131,10 @@ public struct Ice: Codable, Hashable, Identifiable, Sendable {
 
 public enum Action: Codable, Equatable, Sendable {
     // At the desk
+    case archive(ArchiveAction)
+    case agent(AgentAction)
+    case city(CityAction)
+    case workshop(WorkshopAction)
     case read(String)
     case build(Payload, Mask, Delivery)
     /// Gives a finished program other parts. It keeps its place in the deck.
@@ -135,6 +153,8 @@ public enum Action: Codable, Equatable, Sendable {
     // Inside
     case move(NodeID)
     case wait
+    /// Delay just the next pulse on channel B of a local machine.
+    case delayPulse(String)
     case browse
     /// Starts a program. It works while you do other things.
     case use(Int, at: NodeID)
@@ -147,6 +167,19 @@ public enum Action: Codable, Equatable, Sendable {
     case deliver(String)
 }
 
+/// What was visible on one tick, including a tick with neither pulse.
+public struct MachineReading: Codable, Equatable, Sendable {
+    public enum Intervention: String, Codable, Sendable { case held, released }
+
+    public let id: String
+    public let tick: Int
+    public let a: Bool
+    public let b: Bool
+    public internal(set) var intervention: Intervention?
+    public internal(set) var output: Bool?
+    public var isLit: Bool { a && b }
+}
+
 /// What happened, in order. The app animates and narrates these.
 public enum Event: Equatable, Sendable {
     case refused(String)
@@ -156,6 +189,7 @@ public enum Event: Equatable, Sendable {
     case jackedOut(NodeID, withRecord: Bool)
     case moved(from: NodeID, to: NodeID)
     case ticked(Int)
+    case machineReading(MachineReading)
     case noise(Int, at: NodeID)
     case started(Program, at: NodeID)
     /// It has a result: a lock gives way, a copy is complete, ICE falls asleep.

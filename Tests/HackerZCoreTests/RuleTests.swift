@@ -168,7 +168,7 @@ import Testing
         #expect(game.state.escape == Escape(exit: "door", ticks: last.tick, trace: last.trace))
         #expect(game.state.phase == .verdict && game.state.library.contains("record"))
         #expect(game.apply(.deliver("x")) == [.ended("x")])
-        #expect(game.state.phase == .epilogue && game.options().isEmpty)
+        #expect(game.state.phase == .epilogue && game.options() == [.city(.resume)])
     }
 }
 

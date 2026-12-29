@@ -289,6 +289,7 @@ private struct HomeBar: View {
                 Button("Back to the Room") { session.flat.lean(to: .middle) }.buttonStyle(NeonButton()).help("Esc")
                     .lit(needsOther)
             } else if !isPractice {
+                Button("Workshop") { session.openWorkshop(.deck) }.buttonStyle(NeonButton()).keyboardShortcut("i", modifiers: .command)
                 Button("Start Screen") { stage.goToStart() }.buttonStyle(NeonButton(color: Theme.dim)).help("Your game is saved.")
                 Button("Sleep a Day") { session.sleep() }.buttonStyle(NeonButton())
                     .help("The ICE forgets \(Balance.forgottenPerDay) uses of every part, flagged badges work again, and there may be mail. But the clinic gets more guards as the days go by.")

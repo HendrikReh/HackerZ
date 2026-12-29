@@ -5,13 +5,14 @@ import SwiftUI
 struct MatrixView: View {
     let session: Session
     @State private var lastDrag = CGSize.zero
+    @State private var turned = false
     @State private var lastZoom = 1.0
 
     var body: some View {
         GeometryReader { space in
             ZStack {
                 Color.clear.contentShape(.rect)
-                    .gesture(orbit).simultaneousGesture(pinch)
+                    .gesture(orbit(in: space.size)).simultaneousGesture(pinch)
                     .accessibilityHidden(true)
                 Group {
                     labels(in: space.size)
@@ -42,7 +43,7 @@ struct MatrixView: View {
 
     /// Room on the left and right that belongs to the widgets, if they need all of it.
     private var margins: (left: CGFloat, right: CGFloat) {
-        session.widgets.isCleared ? (70, 140) : (Widget.leftWidth + 20, Widget.rightWidth + 20)
+        session.widgets.isCleared ? (70, 140) : (Widget.leftWidth * session.widgets.zoom + 20, Widget.rightWidth * session.widgets.zoom + 20)
     }
 
     private var files: some View {
@@ -55,7 +56,7 @@ struct MatrixView: View {
                 }
                 CoachCard(session: session)
                 HStack(spacing: 14) {
-                    Text("Reading costs no time.").font(Theme.small).foregroundStyle(Theme.dim)
+                    Text("Reading costs no time.").font(session.widgets.caption).foregroundStyle(Theme.dim)
                     Button("Back to Work") { session.showsFiles = false }.buttonStyle(NeonButton()).help("Esc")
                 }
             }
@@ -64,13 +65,20 @@ struct MatrixView: View {
         }
     }
 
-    private var orbit: some Gesture {
-        DragGesture(minimumDistance: 4)
+    private func orbit(in size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 0)
             .onChanged { drag in
+                guard lastDrag != .zero || hypot(drag.translation.width, drag.translation.height) >= 4 else { return }
+                turned = true
                 session.scene.turn(Float(drag.translation.width - lastDrag.width), Float(drag.translation.height - lastDrag.height))
                 lastDrag = drag.translation
             }
-            .onEnded { _ in lastDrag = .zero }
+            .onEnded { drag in
+                defer { lastDrag = .zero; turned = false }
+                guard !turned, !session.isPlayingOut, lastZoom == 1,
+                      let node = session.scene.pick(drag.location, in: size, game: session.game) else { return }
+                session.choose(node)
+            }
     }
 
     private var pinch: some Gesture {
@@ -91,6 +99,12 @@ struct MatrixView: View {
                 if let point = places.nodes[node.id] {
                     NodeLabel(session: session, node: node).position(point).zIndex(session.focus == node.id ? 1 : 0)
                 }
+            }
+            if let run = session.state.run, let rival = run.rivalName, let node = run.rivalNode,
+               let place = places.nodes[node], session.game.insight(node) >= .named {
+                Label(rival, systemImage: "figure.walk").font(session.widgets.caption).foregroundStyle(Theme.violet)
+                    .padding(4).background(Theme.background.opacity(0.88))
+                    .position(x: place.x, y: place.y + 28 * session.widgets.zoom).allowsHitTesting(false)
             }
             ForEach(session.state.run?.ice ?? []) { ice in
                 if let point = places.ice[ice.id] {
@@ -167,14 +181,14 @@ private struct NodeLabel: View {
                 HStack(spacing: 5) {
                     if let symbol { Image(systemName: symbol).font(.system(size: 10)) }
                     if insight == .glimpsed { Image(systemName: "questionmark").font(.system(size: 10)) }
-                    Text(name).font(Theme.heading)
-                    if lock > 1 { Text("×\(lock)").font(Theme.small) }
+                    Text(name).font(session.widgets.heading)
+                    if lock > 1 { Text("×\(lock)").font(session.widgets.caption) }
                     if hasPapers { Image(systemName: "doc.text").font(.system(size: 10)) }
                     if hasLoot { Image(systemName: "bag.fill").font(.system(size: 10)).foregroundStyle(Theme.amber) }
                 }
-                if let note { Text(note).font(Theme.small).foregroundStyle(Theme.text) }
+                if let note { Text(note).font(session.widgets.caption).foregroundStyle(Theme.text) }
                 ForEach(session.state.run?.running.filter { $0.node == node.id } ?? []) { item in
-                    Text(progress(of: item)).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(item.program.payload.color)
+                    Text(progress(of: item)).font(.system(size: 10.5 * session.widgets.zoom, design: .monospaced)).foregroundStyle(item.program.payload.color)
                 }
             }
             .padding(.horizontal, 8).padding(.vertical, 4)
@@ -198,11 +212,12 @@ private struct NodeLabel: View {
         let signs = [symbol != nil, lock > 1, hasLoot, hasPapers, insight == .glimpsed].count { $0 }
         let running = session.state.run?.running.filter { $0.node == node.id } ?? []
         let width = max(CGFloat(name.count) * 7.3 + CGFloat(signs) * 17, running.map { CGFloat(progress(of: $0).count) * 6.5 }.max() ?? 0)
-        return CGSize(width: width + 16, height: 23 + CGFloat(running.count) * 15)
+        return CGSize(width: (width + 16) * session.widgets.zoom, height: (23 + CGFloat(running.count) * 15) * session.widgets.zoom)
     }
 
     private func progress(of item: Running) -> String {
-        let name = Part(item.program.payload).name
+        let name = item.program.circuit == nil ? Part(item.program.payload).name : item.program.name
+        if item.stage == .watching { return "\(name) watches" }
         guard let ticks = session.game.ticksLeft[item.id] else { return "\(name) waits" }
         return "\(name), \(ticks) \(ticks == 1 ? "tick" : "ticks")"
     }
@@ -266,7 +281,7 @@ private struct RumourLabel: View {
 
     var body: some View {
         if let bearing = session.game.bearing(of: ice) {
-            Text((bearing.isBeyond ? "something, further on" : "something moves") + (count > 1 ? " ×\(count)" : "")).font(.system(size: 10.5, design: .monospaced))
+            Text((bearing.isBeyond ? "something, further on" : "something moves") + (count > 1 ? " ×\(count)" : "")).font(.system(size: 10.5 * session.widgets.zoom, design: .monospaced))
                 .foregroundStyle(Theme.amber)
                 .padding(.horizontal, 6).padding(.vertical, 3)
                 .background(Theme.background.opacity(0.75))
@@ -285,9 +300,9 @@ private struct IceLabel: View {
         VStack(spacing: 1) {
             HStack(spacing: 4) {
                 Image(systemName: ice.kind == .black ? "xmark.octagon.fill" : ice.isAwake ? "eye.fill" : "moon.zzz.fill").font(.system(size: 10))
-                Text(session.iceName(ice.id)).font(Theme.heading)
+                Text(session.iceName(ice.id)).font(session.widgets.heading)
             }
-            Text(status).font(.system(size: 10.5, design: .monospaced))
+            Text(status).font(.system(size: 10.5 * session.widgets.zoom, design: .monospaced))
         }
         .foregroundStyle(ice.isAwake ? Theme.red : Theme.dim)
         .padding(.horizontal, 6).padding(.vertical, 3)
@@ -330,7 +345,7 @@ private struct KeyCatcher: NSViewRepresentable {
 
         func start(_ session: Session) {
             monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel]) { event in
-                guard event.window?.attachedSheet == nil else { return event }
+                guard !session.showsWorkshop, event.window?.attachedSheet == nil else { return event }
                 if event.type == .scrollWheel {
                     guard session.shownPhase == .run, abs(event.scrollingDeltaY) > 0 else { return event }
                     session.scene.zoom(Float(exp(-event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.004 : 0.06))))

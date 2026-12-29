@@ -1,13 +1,13 @@
 /// What the Chandlery sells. None of it makes you quieter: money buys speed and choice, not a way past the ICE.
 public enum Ware: String, Codable, CaseIterable, Identifiable, Sendable {
     // Hardware, one step after the other. Stays with you when you die.
-    case disk, cores, memory
+    case disk, cores, memory, gpu
     // Programs packed so tightly that they take no disk space. They die with you, like all programs.
     case nightcap, longArm, sleepwalker
 
     public var id: Self { self }
 
-    public static let hardware: [Ware] = [.disk, .cores, .memory]
+    public static let hardware: [Ware] = [.disk, .cores, .memory, .gpu]
     public static let programs: [Ware] = [.nightcap, .longArm, .sleepwalker]
 
     struct Step { let size: Int, price: Int, rank: Rank }
@@ -17,6 +17,7 @@ public enum Ware: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .disk: [Step(size: 16, price: 150, rank: .nobody), Step(size: 20, price: 300, rank: .rumour), Step(size: 24, price: 600, rank: .name)]
         case .cores: [Step(size: 2, price: 250, rank: .nobody), Step(size: 3, price: 600, rank: .rumour), Step(size: 4, price: 1100, rank: .name)]
+        case .gpu: [Step(size: 1, price: 180, rank: .nobody), Step(size: 2, price: 420, rank: .rumour), Step(size: 4, price: 850, rank: .name)]
         case .memory: [Step(size: 8, price: 200, rank: .nobody), Step(size: 10, price: 400, rank: .rumour), Step(size: 12, price: 800, rank: .name)]
         case .nightcap: [Step(size: 0, price: 120, rank: .nobody)]
         case .longArm: [Step(size: 0, price: 180, rank: .rumour)]
@@ -27,7 +28,7 @@ public enum Ware: String, Codable, CaseIterable, Identifiable, Sendable {
     /// The program you get, if it is one.
     public var program: Program? {
         switch self {
-        case .disk, .cores, .memory: nil
+        case .disk, .cores, .memory, .gpu: nil
         case .nightcap: Program(id: 0, .lull, .drift, .delayed, isGift: true)
         case .longArm: Program(id: 0, .leech, .drift, .relay, isGift: true)
         case .sleepwalker: Program(id: 0, .breaker, .drift, .delayed, isGift: true)
@@ -39,6 +40,7 @@ public enum Ware: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .disk: \.disk
         case .cores: \.cores
+        case .gpu: \.gpu
         case .memory: \.memory
         case .nightcap, .longArm, .sleepwalker: nil
         }

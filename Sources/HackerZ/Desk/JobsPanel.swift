@@ -84,6 +84,8 @@ private struct JobCard: View {
     }
 
     private func terms(_ isDone: Bool) -> String {
+        if job.isMain && isDone { return "\(job.target). Delivered. Revisit your ending under Workshop → City." }
+        if job.id == "pawnshop" && session.state.city.stale { return "\(job.target). Old map. Recheck the directory on entry." }
         guard let terms = job.terms else { return "\(job.target). What Marrow really wants. The story ends with it." }
         if isDone { return "\(job.target). Done on day \(session.state.career.done[job.id] ?? 0)." }
         return "\(job.target). \(terms.credits.inCredits) and \(terms.reputation) reputation, \(terms.bonus) more if nobody sees you."

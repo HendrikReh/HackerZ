@@ -11,6 +11,8 @@ A **Shopwalker** goes round the floor. And there is a **Bailiff** in the cellar,
 
 If you find anything else that is worth money, take it along. A Leech will do. It is only yours once you are outside. The same goes for you.
 
+Ottoline says the brass moth at the door has been dead for years. I saw it wink. If you have a moment, watch it. If you don't, walk straight past. I'm paying for the page.
+
 One more thing: ICE gossips. The trick you show Ottoline tonight, the clinic has heard of tomorrow.
 
 M.

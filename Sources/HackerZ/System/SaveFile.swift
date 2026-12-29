@@ -33,6 +33,42 @@ struct SaveFile {
         try? JSONEncoder().encode(endings.sorted()).write(to: neighbor("endings"), options: .atomic)
     }
 
+    struct Snapshot: Identifiable {
+        let id: UUID
+        let date: Date
+    }
+
+    private var shelf: URL { url.deletingPathExtension().appendingPathExtension("careers") }
+
+    func snapshots() throws -> [Snapshot] {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: shelf.path) else { return [] }
+        let items = try fm.contentsOfDirectory(at: shelf, includingPropertiesForKeys: [.creationDateKey])
+        return items.compactMap { item -> Snapshot? in
+            guard item.pathExtension == "json",
+                  let id = UUID(uuidString: item.deletingPathExtension().lastPathComponent),
+                  let date = try? item.resourceValues(forKeys: [.creationDateKey]).creationDate else { return nil }
+            return Snapshot(id: id, date: date)
+        }.sorted { $0.date > $1.date }
+    }
+
+    func reopen(_ id: UUID) throws -> GameState {
+        let item = shelf.appending(path: id.uuidString + ".json")
+        return try JSONDecoder().decode(GameState.self, from: Data(contentsOf: item))
+    }
+
+    /// Keep a byte-for-byte, private copy before replacing the active slot.
+    /// A failed copy aborts the switch. Reopening never edits the shelf.
+    func switchCareer(to next: GameState) throws {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: url.path) {
+            try fm.createDirectory(at: shelf, withIntermediateDirectories: true)
+            let snapshot = shelf.appending(path: UUID().uuidString + ".json")
+            try fm.copyItem(at: url, to: snapshot)
+        }
+        try store(next)
+    }
+
     func store(_ state: GameState) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()

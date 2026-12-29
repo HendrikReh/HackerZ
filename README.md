@@ -30,11 +30,13 @@ Everything starts at your desk. Click what you want to use, or lean over with `�
 
 | Inside the network | |
 |---|---|
-| Go somewhere | click a node, or arrow keys and Return |
+| Go somewhere | click a platform, building or name, or arrow keys and Return |
 | Start a program | `1` to `9` or click its card, then pick a target. It works while you do other things |
 | Stop a program | the small square in the System widget, or `X` for the last one |
 | Read files here | `B` |
 | Read what you have | `F`, costs no time |
+| Inspect or assemble an instrument | `I` |
+| Delay a local machine's B pulse | `D` |
 | Wait one tick | Space |
 | Wait until something happens | `W` |
 | Leave through an exit | `J` |
@@ -42,6 +44,34 @@ Everything starts at your desk. Click what you want to use, or lean over with `�
 | Look around | drag, scroll or pinch, `C` goes back |
 | Move a widget | drag its heading |
 | Hide and show widgets | the Widgets menu, `H` clears the view. The network takes the space they leave |
+
+Open **Workshop** at the desk with `⌘I`. Look under the CPU cover, build a circuit or connect a home network.
+Everything there is optional. The **Undertow** quotes prices by the day. A pass or a borrowed map can expire while you sleep or after a death.
+
+In **City**, take a commission, check the community log or offer Rill a saved circuit. Watch the mail after a visit to Ottoline’s.
+The desk keeps your old map until you enter again. After the story, **Return to city** keeps your career. **City** lets you revisit the ending.
+**Ask Wick** gives written suggestions. Inside a network, try `ask map`, `ask signal`, `ask danger` or `ask work`.
+
+Compare a seeded family in **Designs**. A trial is a simulation. Fit a graphics core from the Chandlery to wake one design.
+In a network open **I → Nib** to teach from a recording, follow a mentor or watch a local machine.
+One task takes two memory. Close the workshop and spend ticks. Leaving cancels the task.
+Back up lessons at home before a risky visit. Repair, transfers and visits from an independent traveller are in **Nib**.
+
+In **Workshop → Living Archive**, compare field evidence from different jobs and choose a habitat.
+The **Sanctuary** follows individual pupils and distant settlements. Seasons advance on city days, even when you work elsewhere.
+Projecting a possible future costs no time. The **Museum** also opens from the case book.
+
+**Careers** offers a fresh start, inheritance from a settlement and reopening a private snapshot.
+An inherited career starts with its own deck, resources, knowledge and relationships. Follow **Ancestry** to investigate what survived.
+**Exchange** previews a local `.hzshore` file before you choose whether to keep a single item or start a separate career.
+Try **Open for preview** with [The Chimes](Examples/The-Chimes.hzshore), an example from a simulated career.
+Use a new filename for each export. A capsule can contain up to 16 branches and 16 KiB. Only an explicit opt-in includes the regulator.
+The visitor book holds eight contacts. A second visit from the same branch can be previewed without replacing the first entry.
+
+Some jobs have a machine you can watch. Walk on if you like. Spend a tick beside it to take a reading, and jack out to keep it.
+The timeline marks a quiet channel with a dot and a missing reading with a question mark. The first visit and the latest return stay on disk.
+A scope can keep listening while you move within reach. **Wait On** stops for a match or trouble. The terminal understands `inspect`, `delay`,
+`wire`, `plant` and `pass`. Use `help` with a command for details. A station draws one charge a day, even when you are on a different job.
 
 Smaller jobs pay credits and reputation. A Leech can also copy whatever else is worth money. What you carry is the haul in the top bar,
 and it is yours once you are out. If you die, it stays with your body until the next copy fetches it.
@@ -61,6 +91,8 @@ or an Apple display from 14 to 38 inches, or the whole screen. If the system red
 
 The game saves after every move in `~/Library/Application Support/HackerZ/save.json`. `widgets.json` next to it remembers your widgets,
 and `endings.json` the endings you have seen. File > Start Screen takes you back to the beginning without losing anything.
+Switching careers keeps the previous save in the private `save.careers` folder next to the active save.
+Share only exported capsules. Full saves and shelf copies include private progress.
 The game asks before it closes. Only the tutorial has to start over after that.
 
 ## Change things
@@ -72,6 +104,8 @@ The game asks before it closes. Only the tutorial has to start over after that.
   Names of jobs, texts and loot have to be unique in the whole game.
 - **Networks in the dark:** one folder each in `Sources/HackerZContent/Leads`. `inquiry` in `scenario.json` has the facts, the statement with its gaps
   and the people who listen. The rules are in `Darkness.swift` and `Inquiry.swift` in `Sources/HackerZCore`, the commands of the terminal in `Shell.swift`.
+- **Ecology and history** live in `Sanctuary.swift` and `History.swift` in `HackerZCore`. `HistoryFile.swift` checks the portable format.
+  `SaveFile.swift` keeps full local careers separate. `HistoryTests` plays through restoration, migration and three-player exchange.
 - **What to do next:** `Agenda.swift` in `Sources/HackerZContent`. The notebook and the line below the desk follow it.
 - **Shop:** prices, sizes and who may buy what are in `Sources/HackerZCore/Shop.swift`, the ranks in `Career.swift` next to it.
 - **Tutorial:** the practice job is in `Sources/HackerZContent/Practice`, and what Marrow says in `Lesson.swift` next to it.
@@ -113,7 +147,7 @@ builds everything, runs the tests and lets a scripted player try Record 026 many
 quiet play must win, loud play must win narrowly, the same trick twice must fail, and nobody may get stuck.
 It also does every small job, solves every dark network, fetches everything that sells, and plays a whole career, which must never buy out the shop.
 Then it does the most important parts again on the other two difficulties.
-`hackerz-sim --loot premiums` tries a single piece, for when you move things around. `--leads`, `--career` and `--difficulty` run only that part.
+`hackerz-sim --loot premiums` tries a single piece, for when you move things around. `--living` plays ten expeditions on each difficulty. `--leads`, `--career` and `--difficulty` run only that part.
 
 `HackerZ --demo quiet` (or `loud`, `doomed`) plays by itself. `--save file.json` uses another save file, `--window 1240x740` starts with another size.
 

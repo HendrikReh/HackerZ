@@ -1,3 +1,4 @@
+import HackerZContent
 import HackerZCore
 import SwiftUI
 
@@ -23,6 +24,11 @@ struct HUD: View {
                 .coordinateSpace(.named(WidgetBoard.space))
                 .onChange(of: space.frame(in: .named(WidgetBoard.window)), initial: true) { board.ground = $1 }
             }
+            .overlay(alignment: .top) {
+                if !board.isCleared, let id = session.game.localMachineIDs.first {
+                    SignalStrip(session: session, id: id)
+                }
+            }
             .overlay(alignment: .bottom) {
                 if session.course != nil, !session.showsFiles {
                     CoachCard(session: session, scale: scale).frame(maxWidth: 600 * scale)
@@ -37,6 +43,7 @@ struct HUD: View {
             DeckBar(session: session)
         }
         .padding(14)
+        .environment(\.panelZoom, board.zoom)
     }
 
     @ViewBuilder private func view(of widget: Widget) -> some View {
@@ -52,7 +59,53 @@ struct HUD: View {
     }
 
     private var status: String {
-        Session.label(session.state.version) + (session.state.run.map { "  Tick \($0.tick)" } ?? "")
+        Session.label(session.state.version) + (session.state.run.map { _ in "  Tick \(session.shownTick)" } ?? "")
+    }
+}
+
+private struct SignalStrip: View {
+    let session: Session
+    let id: String
+
+    var body: some View {
+        let samples = session.readings[id] ?? []
+        let baseline = session.state.machineEvidence[session.scenario.id]?[id]?.first
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(id.uppercased()).font(session.widgets.heading).foregroundStyle(Theme.cyan)
+                Text(session.game.machineHint(id)).font(session.widgets.caption)
+            }
+            HStack(spacing: 12) {
+                ForEach(max(1, session.shownTick - 6)..<max(2, session.shownTick + 1), id: \.self) { tick in
+                    let r = samples.last { $0.tick == tick }
+                    VStack(spacing: 2) {
+                        Text("t\(tick)").foregroundStyle(Theme.dim)
+                        Text(r.map { ($0.a ? "A" : "·") + ($0.b ? "B" : "·") } ?? "??")
+                        Text(r.map { $0.isLit ? "LIT" : "–" } ?? "?").foregroundStyle(r?.isLit == true ? Theme.amber : Theme.dim)
+                    }
+                }
+                if let inspection = session.game.inspectMachine(id) {
+                    Button(inspection.delayPending ? "Pending" : "D  Delay B") { session.perform(.delayPulse(id)) }
+                        .buttonStyle(NeonButton()).help(inspection.delayWarning)
+                        .disabled(session.isPlayingOut || inspection.delayPending)
+                }
+            }
+            if id == "moth", session.scenario.id == "pawnshop", !samples.isEmpty,
+               let past = session.state.archive.inherited, session.state.archive.sightings < 2 {
+                let find = session.state.archive.sightings == 0 ? "visitor" : "wax cylinder"
+                Text("\(Sanctuary.crest(past.mark))   \(past.tradition.gesture)   /   \(find)   •   Ancestry")
+                    .foregroundStyle(Theme.violet)
+            }
+            if let value = samples.last?.output { Text(value ? "Scope match" : "Scope miss").foregroundStyle(Theme.green) }
+            if let last = samples.last?.intervention { Text("B " + last.rawValue).foregroundStyle(Theme.amber) }
+            if let baseline {
+                Text("First visit   " + (baseline.readings.first { $0.tick == session.shownTick }?.summary ?? "No sample at this tick"))
+            }
+            let trace = session.game.leavesTrace(session.shownTick + 1) ? 1 : 0
+            Text("Delay   1 tick   +\(trace) trace   ICE can move.  · quiet   ? unknown").foregroundStyle(Theme.dim)
+        }
+        .font(session.widgets.caption).padding(10).background(Theme.panel.opacity(0.97))
+        .overlay { Rectangle().strokeBorder(Theme.line) }
     }
 }
 
@@ -87,8 +140,8 @@ private struct TraceBar: View {
     private func bag(_ haul: Int) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "bag").font(.system(size: 11))
-            Text("HAUL").font(Theme.heading).kerning(2)
-            Text(haul.inCredits).font(Theme.heading).monospacedDigit()
+            Text("HAUL").font(board.heading).kerning(2)
+            Text(haul.inCredits).font(board.heading).monospacedDigit()
         }
         .foregroundStyle(haul > 0 ? Theme.amber : Theme.dim)
         .padding(.horizontal, 12).frame(maxHeight: .infinity)
@@ -102,7 +155,7 @@ private struct TraceBar: View {
 
     private var bar: some View {
         HStack(spacing: 14) {
-            Text(isLockedDown ? "LOCKDOWN" : "TRACE").font(Theme.heading).kerning(2)
+            Text(isLockedDown ? "LOCKDOWN" : "TRACE").font(board.heading).kerning(2)
             GeometryReader { space in
                 ZStack(alignment: .leading) {
                     Rectangle().fill(Theme.line.opacity(0.35))
@@ -111,7 +164,7 @@ private struct TraceBar: View {
             }
             .frame(height: 8)
             Text("\(min(100, trace))%").font(Theme.title).frame(width: 66, alignment: .trailing)
-            Text(label).font(Theme.small).foregroundStyle(Theme.dim)
+            Text(label).font(board.caption).foregroundStyle(Theme.dim)
         }
         .foregroundStyle(color)
         .animation(.easeOut(duration: 0.25), value: trace)
@@ -134,15 +187,19 @@ private struct HereWidget: View {
         if let run = session.state.run, let node = session.scenario.node(run.position) {
             WidgetFrame(widget: .here, board: session.widgets, title: node.name, accent: MatrixScene.color(of: node.id, in: session.game)) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(node.blurb).font(.system(size: 13, design: .serif)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                    Text(node.blurb).font(.system(size: 13 * session.widgets.zoom, design: .serif)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                     if session.game.objection(to: .say("")) == nil { vaultDoor }
                     if session.game.holdsRecord(node.id) {
-                        Text("\(session.prizeAtStart) is right here. It takes a Leech to copy it.").font(Theme.small).foregroundStyle(Theme.violet)
+                        Text("\(session.prizeAtStart) is right here. It takes a Leech to copy it.").font(session.widgets.caption).foregroundStyle(Theme.violet)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     ForEach(session.game.loot(at: node.id)) { loot in
                         Label("\(loot.name.prefix(1).uppercased() + loot.name.dropFirst()). \(loot.worth.inCredits), and only a Leech can take it.", systemImage: "bag")
-                            .font(Theme.small).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
+                            .font(session.widgets.caption).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
+                    }
+                    ForEach(session.game.passTargets, id: \.self) { target in
+                        Button("Pass · \(session.name(target)) · 1 tick") { session.perform(.workshop(.usePass(target))) }
+                            .buttonStyle(NeonButton(color: Theme.amber))
                     }
                     if canLeave || canRead {
                         HStack(spacing: 8) {
@@ -178,7 +235,7 @@ private struct HereWidget: View {
 
     private var vaultDoor: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("\(session.name(session.scenario.vault.node)) asks for today's phrase.").font(Theme.small).foregroundStyle(Theme.amber)
+            Text("\(session.name(session.scenario.vault.node)) asks for today's phrase.").font(session.widgets.caption).foregroundStyle(Theme.amber)
             HStack(spacing: 6) {
                 TextField("Phrase", text: $phrase)
                     .textFieldStyle(.plain).focused($isTyping).autocorrectionDisabled()
@@ -217,11 +274,11 @@ private struct TerminalWidget: View {
                 .defaultScrollAnchor(.bottom)
                 .defaultScrollAnchor(.top, for: .alignment)
                 .scrollIndicators(.never)
-                .frame(height: isRoomy ? 232 : 128)
+                .frame(height: (isRoomy ? 232 : 128) * session.widgets.zoom)
                 HStack(spacing: 6) {
-                    Text("›").font(Theme.heading).foregroundStyle(isTyping ? Theme.cyan : Theme.dim)
+                    Text("›").font(session.widgets.heading).foregroundStyle(isTyping ? Theme.cyan : Theme.dim)
                     TextField("Command", text: $session.prompt, prompt: Text(isTyping ? "help" : "T to type").foregroundStyle(Theme.dim.opacity(0.7)))
-                        .textFieldStyle(.plain).font(Theme.small).autocorrectionDisabled().focused($isTyping)
+                        .textFieldStyle(.plain).font(session.widgets.caption).autocorrectionDisabled().focused($isTyping)
                         .onSubmit {
                             session.enter()
                             // One command is rarely all.
@@ -244,7 +301,7 @@ private struct TerminalWidget: View {
             if line.isCommand { Text("›").foregroundStyle(line.color) }
             Text(line.text).foregroundStyle(line.color).fixedSize(horizontal: false, vertical: true)
         }
-        .font(Theme.small)
+        .font(session.widgets.caption)
         .opacity(line.id == session.lines.last?.id ? 1 : 0.85)
     }
 }
@@ -265,20 +322,23 @@ private struct DeckBar: View {
                 ScrollView(.horizontal) { cards(.symbols) }
             }
             Spacer(minLength: 0)
-            Text(session.objection ?? hint).font(Theme.small).foregroundStyle(session.objection == nil ? Theme.dim : Theme.amber)
+            if session.course == nil {
+                Button("I  Workshop") { session.openWorkshop(.scope) }.buttonStyle(NeonButton())
+            }
+            Text(session.objection ?? hint).font(session.widgets.caption).foregroundStyle(session.objection == nil ? Theme.dim : Theme.amber)
                 .multilineTextAlignment(.trailing)
                 .accessibilityAddTraits(.updatesFrequently)
                 .padding(6).background(Theme.background.opacity(0.7))
                 .fixedSize()
         }
         .disabled(session.isPlayingOut)
-        .frame(height: 58)
+        .frame(height: 58 * session.widgets.zoom)
     }
 
     private func cards(_ look: ProgramCard.Look) -> some View {
         HStack(spacing: look == .full ? 8 : 5) {
             ForEach(Array(session.state.deck.enumerated()), id: \.element.id) { index, program in
-                ProgramCard(program: program, number: index + 1, level: session.state.familiarity(program),
+                ProgramCard(board: session.widgets, program: program, number: index + 1, level: session.state.familiarity(program),
                             isArmed: session.armed == program.id, isRunning: isRunning(program),
                             lacksMemory: program.footprint > session.state.hardware.memory - session.game.memoryUsed, look: look) { session.arm(program.id) }
                     .lit(session.isLit(.program(program.payload)))
@@ -298,6 +358,7 @@ private struct ProgramCard: View {
     /// Names as long as there is room for them. Pointing at a card always tells its name.
     enum Look { case full, tight, symbols }
 
+    let board: WidgetBoard
     let program: Program
     let number: Int
     let level: Familiarity
@@ -325,7 +386,7 @@ private struct ProgramCard: View {
 
     /// There are only nine keys.
     private var key: some View {
-        Text(number <= 9 ? "\(number)" : " ").font(Theme.small).foregroundStyle(isArmed ? Theme.background : Theme.dim)
+        Text(number <= 9 ? "\(number)" : " ").font(board.caption).foregroundStyle(isArmed ? Theme.background : Theme.dim)
     }
 
     private var words: some View {
@@ -333,8 +394,8 @@ private struct ProgramCard: View {
             key
             Image(systemName: Part(program.payload).symbol).font(.system(size: look == .full ? 16 : 13))
             VStack(alignment: .leading, spacing: 2) {
-                Text(program.name).font(look == .full ? Theme.heading : .system(size: 10.5, weight: .semibold, design: .monospaced))
-                Text(status.text).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(isArmed ? Theme.background : status.color)
+                Text(program.name).font(look == .full ? board.heading : .system(size: 10.5 * board.zoom, weight: .semibold, design: .monospaced))
+                Text(status.text).font(.system(size: 10.5 * board.zoom, design: .monospaced)).foregroundStyle(isArmed ? Theme.background : status.color)
             }
         }
     }

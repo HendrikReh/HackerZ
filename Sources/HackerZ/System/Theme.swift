@@ -46,6 +46,7 @@ extension Ware {
         switch self {
         case .disk: "Disk"
         case .cores: "Processor"
+        case .gpu: "Graphics"
         case .memory: "Memory"
         case .nightcap, .longArm, .sleepwalker: program?.name ?? ""
         }
@@ -55,6 +56,7 @@ extension Ware {
         switch self {
         case .disk: "internaldrive"
         case .cores: "cpu"
+        case .gpu: "square.grid.3x3"
         case .memory: "memorychip"
         case .nightcap, .longArm, .sleepwalker: program.map { Part($0.payload).symbol } ?? "questionmark"
         }
@@ -65,6 +67,7 @@ extension Ware {
         switch self {
         case .disk: "Room for more programs."
         case .cores: "Everything that computes is done sooner. Breakers most of all."
+        case .gpu: "Runs apprentices. More cores finish lessons sooner."
         case .memory: "More programs run at the same time."
         case .nightcap: "Waits for ICE and puts it to sleep, wherever you are by then."
         case .longArm: "Copies from the next node, without going there."
@@ -140,7 +143,8 @@ extension Payload {
 
 extension Program {
     var name: String {
-        [mask == .bare ? nil : Part(mask).name, delivery == .direct ? nil : Part(delivery).name, Part(payload).name]
+        if circuit != nil { return "Scope #\(id)" }
+        return [mask == .bare ? nil : Part(mask).name, delivery == .direct ? nil : Part(delivery).name, Part(payload).name]
             .compactMap { $0 }.joined(separator: " ")
     }
 }
@@ -202,7 +206,12 @@ struct Panel<Content: View>: View {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var panelZoom: CGFloat = 1
+}
+
 struct NeonButton: ButtonStyle {
+    @Environment(\.panelZoom) private var zoom
     var color = Theme.cyan
     var isLarge = false
     /// The one that nearly everybody wants.
@@ -212,7 +221,7 @@ struct NeonButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let isSolid = isFilled && isEnabled ? !configuration.isPressed : configuration.isPressed
         configuration.label
-            .font(isLarge ? .system(size: 16, weight: .bold, design: .monospaced) : Theme.heading)
+            .font(.system(size: (isLarge ? 16 : 12) * zoom, weight: isLarge ? .bold : .semibold, design: .monospaced))
             .padding(.horizontal, isLarge ? 22 : 12)
             .padding(.vertical, isLarge ? 11 : 7)
             .foregroundStyle(isEnabled ? (isSolid ? Theme.background : color) : Theme.dim.opacity(0.7))

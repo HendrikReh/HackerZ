@@ -224,7 +224,7 @@ extension Game {
             #expect(sizes.count == 3 && sizes == sizes.sorted() && game.apply(.buy(ware)).refused)
         }
         #expect(game.state.hardware.disk == 24 && game.state.hardware.cores == 4 && game.state.hardware.memory == 12)
-        #expect(game.state.hardware.gpu == 0)
+        #expect(game.state.hardware.gpu == 4)
     }
 
     @Test func moneyIsNotEnough() {

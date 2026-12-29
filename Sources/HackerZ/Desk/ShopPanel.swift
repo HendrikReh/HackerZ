@@ -14,7 +14,6 @@ struct ShopPanel: View {
                     Columns {
                         heading("Hardware")
                         ForEach(Ware.hardware) { WareRow(session: session, ware: $0) }
-                        graphics
                     } second: {
                         heading("Programs that take no disk space")
                         ForEach(Ware.programs) { WareRow(session: session, ware: $0) }
@@ -29,12 +28,6 @@ struct ShopPanel: View {
         Text(text).font(Theme.heading).foregroundStyle(Theme.amber).padding(.top, 4).accessibilityAddTraits(.isHeader)
     }
 
-    /// Selling it now would only take somebody's money.
-    private var graphics: some View {
-        ShopRow(symbol: "square.grid.3x3", name: "Graphics", size: "none", note: "Runs AI programs. There are none yet, so Osk doesn't stock it.", isDim: true) {
-            Text("not in stock").font(Theme.small).foregroundStyle(Theme.dim)
-        }
-    }
 }
 
 private struct WareRow: View {
@@ -62,6 +55,7 @@ private struct WareRow: View {
         if let offer { return "\(offer.from) → \(offer.to)" }
         return switch ware {
         case .disk: "\(session.state.hardware.disk)"
+        case .gpu: "\(session.state.hardware.gpu) cores"
         case .cores: "\(session.state.hardware.cores) cores"
         default: "\(session.state.hardware.memory)"
         }

@@ -41,10 +41,10 @@ let black = #"{"id":"black","name":"B","kind":"black","loop":["safe"]}"#
 let loot = #""loot":[{"id":"gem","node":"side","name":"g","worth":50}],"#
 
 /// The same place as a small job, with its own mail.
-func errand(_ id: String = "errand", ice: String = "", needs: Int = 0) -> Scenario {
+func errand(_ id: String = "errand", ice: String = "", needs: Int = 0, more: String = "") -> Scenario {
     let terms = #""id":"\#(id)","terms":{"credits":100,"reputation":10,"needs":\#(needs),"aftermath":"a"},"loot":[{"id":"\#(id)-gem","node":"side","name":"g","worth":50}],"#
     func text(_ name: String, _ place: String) -> Scenario.Document { .init(id: id + name, title: "t", sender: "s", place: place, fromDay: 1, untilDay: nil, body: "b") }
-    return small(ice: ice, documents: [text("-mail", "inbox"), record], more: terms, hasStaff: false)
+    return small(ice: ice, documents: [text("-mail", "inbox"), record], more: terms + more, hasStaff: false)
 }
 
 /// A game that is already inside, with these programs in the deck, numbered from 1.

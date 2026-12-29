@@ -9,6 +9,15 @@ struct CasePanel: View {
         Panel(title: "Case book", accent: Theme.violet) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("The lost ferry").font(Theme.title)
+                            Text(session.state.archive.lantern ? "Reconstruction recovered" : "Two accounts. One missing light.")
+                                .foregroundStyle(Theme.dim)
+                        }
+                        Spacer()
+                        Button("Museum") { session.openWorkshop(.archive) }.buttonStyle(NeonButton(color: Theme.violet))
+                    }
                     ForEach(session.leads.filter(session.game.isOffered), id: \.id) { lead in
                         if let inquiry = lead.inquiry { CaseView(session: session, lead: lead, inquiry: inquiry) }
                     }

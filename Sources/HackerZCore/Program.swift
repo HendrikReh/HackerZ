@@ -65,6 +65,17 @@ public struct Program: Codable, Hashable, Identifiable, Sendable {
     public let delivery: Delivery
     /// Built by somebody else: found on another copy, or bought. Takes no disk space.
     public let isGift: Bool
+    public private(set) var circuit: Circuit?
+
+    init(id: Int, circuit: Circuit, isGift: Bool = false) {
+        self.init(id: id, .surveyor, .bare, .direct, isGift: isGift)
+        self.circuit = circuit
+    }
+
+    func recovered(id: Int) -> Program {
+        if let circuit { return Program(id: id, circuit: circuit, isGift: true) }
+        return Program(id: id, payload, mask, delivery, isGift: true)
+    }
 
     public init(id: Int, _ payload: Payload, _ mask: Mask, _ delivery: Delivery, isGift: Bool = false) {
         self.id = id
@@ -78,10 +89,11 @@ public struct Program: Codable, Hashable, Identifiable, Sendable {
     /// What it takes up on disk.
     public var size: Int { isGift ? 0 : footprint }
     /// What it takes up in memory while it runs. Even gifts do.
-    public var footprint: Int { parts.reduce(0) { $0 + $1.size } }
+    public var footprint: Int { circuit?.cost ?? parts.reduce(0) { $0 + $1.size } }
 
     /// How far away the target may be.
     public var reach: Int {
+        if let circuit { return circuit.reach }
         let base = payload == .leech ? 0 : 1
         return delivery == .relay ? base + 1 : base
     }

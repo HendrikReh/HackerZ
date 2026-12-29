@@ -42,6 +42,8 @@ extension Game {
         guard job.isDark else { return .surveyed }
         func isSurveyed(_ node: NodeID) -> Bool { state.chart.surveyed.contains(job.id + "/" + node) }
         if isSurveyed(node) { return .surveyed }
+        let report = state.workshop.market
+        if report.chartJob == job.id, report.rumour == node, state.day <= report.chartUntil { return .named }
         if state.chart.named.contains(job.id + "/" + node) { return .named }
         return job.adjacent(to: node).contains(where: isSurveyed) ? .glimpsed : .none
     }

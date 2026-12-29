@@ -31,7 +31,7 @@ extension Game {
         if let echo = state.echo, echo.job != state.job, let house = echo.job == nil ? world.main : world.jobs.first(where: { $0.id == echo.job }) { errands.append(.fetch(house.title)) }
 
         let blocked = state.deck.count { state.familiarity($0) == .blocked }, isUseful = { (payload: Payload) in
-            state.deck.contains { $0.payload == payload && state.familiarity($0) < .blocked }
+            state.deck.contains { $0.circuit == nil && $0.payload == payload && state.familiarity($0) < .blocked }
         }
         if state.deck.isEmpty { errands.append(.build) } else if blocked > 0 { errands.append(.replace(blocked)) } else if !isUseful(.leech) {
             errands.append(.pack(.leech))
@@ -48,5 +48,5 @@ extension Game {
     }
 
     /// Whether there is nothing left to be paid for, or to find out. Whether you were right, you only hear the next morning.
-    private func isFinished(_ job: Scenario) -> Bool { state.career.done[job.id].map { job.inquiry == nil || $0 < state.day } ?? false }
+    private func isFinished(_ job: Scenario) -> Bool { job.isMain ? state.ending != nil : state.career.done[job.id].map { job.inquiry == nil || $0 < state.day } ?? false }
 }

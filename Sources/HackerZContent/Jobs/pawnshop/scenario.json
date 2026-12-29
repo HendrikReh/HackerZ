@@ -8,9 +8,12 @@
   "start": "door",
   "recordNode": "safe",
   "recordDocument": "pawn-ticket",
+  "machines": [
+    {"id": "moth", "node": "door", "a": {"period": 2, "offset": 0}, "b": {"period": 3, "offset": 0}}
+  ],
   "nodes": [
     {"id": "door", "name": "Shop Door", "model": "gate", "position": [-7.4, 0, 0.6], "exitClosesAfter": 9,
-     "blurb": "A bell rings when it opens. You are not the kind of visitor who rings bells."},
+     "blurb": "A brass moth hangs under the broken bell. Two wings twitch. Once in a while a little light comes on."},
     {"id": "counter", "name": "The Counter", "model": "hub", "position": [-3.8, 0.4, 0],
      "blurb": "Glass, scratched by forty years of rings being put down on it."},
     {"id": "window", "name": "Shop Window", "model": "data", "position": [-2.8, 1.8, -4.6],
