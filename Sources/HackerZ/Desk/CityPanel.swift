@@ -28,7 +28,7 @@ struct CityPanel: View {
                 ForEach(Wick.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
             }.pickerStyle(.segmented).labelsHidden()
             Text(topic.answer(in: game)).fixedSize(horizontal: false, vertical: true)
-            Text("I only know what you’ve seen. My guesses can be wrong.   •   T   ask danger").foregroundStyle(Theme.dim)
+            Text("I only know what you’ve seen. My guesses can be wrong.   •   " + session.controls.hints.label(.type, " ask danger")).foregroundStyle(Theme.dim)
         }
     }
 
@@ -135,7 +135,7 @@ struct CityPanel: View {
                     else { button("Let go", .agent(.release)) }
                 }
                 Text("Lesson backup \(nib.backup == nil ? "absent" : "ready"). A flatline during work damages training. Repair restores the backup or the original design.")
-                Text("Enter a network and open I → Nib to teach or grant a watch. Travellers visit again after two city days.").foregroundStyle(Theme.dim)
+                Text("Enter a network and open \(session.controls.hints.first(.instrument) ?? "Workshop") → Nib to teach or grant a watch. Travellers visit again after two city days.").foregroundStyle(Theme.dim)
             } else {
                 lessons
             }

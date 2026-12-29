@@ -1,3 +1,4 @@
+import HackerZControls
 import HackerZCore
 import SwiftUI
 
@@ -36,7 +37,6 @@ struct MatrixView: View {
             .coordinateSpace(.named(WidgetBoard.window))
             .onChange(of: Room(size: space.size, taken: session.widgets.taken), initial: true) { session.scene.fit($1.size, margins, around: $1.taken) }
         }
-        .background(KeyCatcher(session: session))
     }
 
     private struct Room: Equatable { let size: CGSize, taken: [CGRect]? }
@@ -57,7 +57,7 @@ struct MatrixView: View {
                 CoachCard(session: session)
                 HStack(spacing: 14) {
                     Text("Reading costs no time.").font(session.widgets.caption).foregroundStyle(Theme.dim)
-                    Button("Back to Work") { session.showsFiles = false }.buttonStyle(NeonButton()).help("Esc")
+                    Button("Back to Work") { session.showsFiles = false }.buttonStyle(NeonButton()).help(session.controls.hints.fill("{back}"))
                 }
             }
             .frame(maxWidth: 1020, maxHeight: 620)
@@ -70,7 +70,8 @@ struct MatrixView: View {
             .onChanged { drag in
                 guard lastDrag != .zero || hypot(drag.translation.width, drag.translation.height) >= 4 else { return }
                 turned = true
-                session.scene.turn(Float(drag.translation.width - lastDrag.width), Float(drag.translation.height - lastDrag.height))
+                // Another button may be the one that turns it.
+                if session.controls.bindings.has(.mouse(.leftDrag), .look) { session.scene.turn(Float(drag.translation.width - lastDrag.width), Float(drag.translation.height - lastDrag.height)) }
                 lastDrag = drag.translation
             }
             .onEnded { drag in
@@ -205,6 +206,8 @@ private struct NodeLabel: View {
             if inside { session.focus = node.id } else if session.focus == node.id { session.focus = nil }
         }
         .accessibilityLabel(spoken)
+        // The controller has its own way of going through the places.
+        .accessibilityIdentifier(Navigator.skipped)
     }
 
     /// Close enough to keep labels apart. Leaves out the note, or pointing at a node would push the others around.
@@ -323,61 +326,6 @@ private struct IceLabel: View {
         case .patrol:
             guard session.game.has(.foresight), let next = session.game.nextStep(of: ice) else { return "on patrol" }
             return "\(session.name(next)) in \(session.game.ticksUntilStep(of: ice))"
-        }
-    }
-}
-
-/// Keys work wherever the focus is, except while a phrase is being typed. Scrolling zooms.
-private struct KeyCatcher: NSViewRepresentable {
-    let session: Session
-
-    func makeNSView(context: Context) -> NSView {
-        context.coordinator.start(session)
-        return NSView()
-    }
-
-    func updateNSView(_ view: NSView, context: Context) {}
-    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) { coordinator.stop() }
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    final class Coordinator {
-        private var monitor: Any?
-
-        func start(_ session: Session) {
-            monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel]) { event in
-                guard !session.showsWorkshop, event.window?.attachedSheet == nil else { return event }
-                if event.type == .scrollWheel {
-                    guard session.shownPhase == .run, abs(event.scrollingDeltaY) > 0 else { return event }
-                    session.scene.zoom(Float(exp(-event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.004 : 0.06))))
-                    return event
-                }
-                if session.isTyping, session.shownPhase == .run, event.window?.firstResponder is NSTextView,
-                   event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
-                   let key = Self.key(event), session.pressWhileTyping(key) { return nil }
-                guard !(event.window?.firstResponder is NSTextView),
-                      event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
-                      let key = Self.key(event), session.press(key) else { return event }
-                return nil
-            }
-        }
-
-        func stop() {
-            if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = nil
-        }
-
-        private static func key(_ event: NSEvent) -> KeyEquivalent? {
-            switch event.keyCode {
-            case 123: .leftArrow
-            case 124: .rightArrow
-            case 125: .downArrow
-            case 126: .upArrow
-            case 36, 76: .return
-            case 53: .escape
-            case 49: .space
-            case 48: .tab
-            default: event.charactersIgnoringModifiers?.lowercased().first.map { KeyEquivalent($0) }
-            }
         }
     }
 }

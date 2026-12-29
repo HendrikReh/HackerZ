@@ -29,6 +29,10 @@ extension Int {
     var inCredits: String { formatted(.number.locale(Locale(identifier: "en_US"))) + " cr" }
 }
 
+extension String {
+    var capitalizedAtStart: String { prefix(1).uppercased() + dropFirst() }
+}
+
 extension Rank {
     /// What they call you.
     var name: String {

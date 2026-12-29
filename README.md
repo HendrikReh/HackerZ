@@ -17,7 +17,7 @@ builds `dist/HackerZ.app`. Double-click it. Needs macOS 27 and Xcode 27.
 New here? Take the **Tutorial** on the start screen: a small practice job with Marrow, who tells you out loud what to do and why.
 Your real game waits as it is, and every step can be taken back.
 
-Everything starts at your desk. Click what you want to use, or lean over with `←` and `→`. `Esc` sits back.
+Everything starts at your desk. Click what you want to use, or lean over with `←` and `→`. `Esc` sits back. A controller does all of it too, see below.
 
 | At the desk | |
 |---|---|
@@ -28,22 +28,34 @@ Everything starts at your desk. Click what you want to use, or lean over with `�
 | Deck | your machine, and what the shop has for it |
 | Lamp | sleep a day |
 
-| Inside the network | |
-|---|---|
-| Go somewhere | click a platform, building or name, or arrow keys and Return |
-| Start a program | `1` to `9` or click its card, then pick a target. It works while you do other things |
-| Stop a program | the small square in the System widget, or `X` for the last one |
-| Read files here | `B` |
-| Read what you have | `F`, costs no time |
-| Inspect or assemble an instrument | `I` |
-| Delay a local machine's B pulse | `D` |
-| Wait one tick | Space |
-| Wait until something happens | `W` |
-| Leave through an exit | `J` |
-| Type commands instead | `T`, then `help` |
-| Look around | drag, scroll or pinch, `C` goes back |
-| Move a widget | drag its heading |
-| Hide and show widgets | the Widgets menu, `H` clears the view. The network takes the space they leave |
+| Inside the network | Keyboard and mouse | PlayStation controller |
+|---|---|---|
+| Go somewhere | click a platform, building or name, or arrow keys and Return | left stick, `✕` |
+| Start a program | `1` to `9` or click its card, then pick a target. It works while you do other things | `L1` `R1`, left stick, `✕` |
+| Put it away again | `Esc` | `○` |
+| Stop a program | the small square in the System widget, or `X` for the last one | D-pad `←` |
+| Read files here | `B` | D-pad `↑` |
+| Read what you have | `F`, costs no time | D-pad `↓` |
+| Inspect or assemble an instrument | `I` | D-pad `→` |
+| Delay a local machine's B pulse | `D` | its button among the widgets |
+| Wait one tick | Space | `□` |
+| Wait until something happens | `W` | `△` |
+| Leave through an exit | `J` | Create |
+| Type commands instead | `T`, then `help` | the line in the Terminal widget |
+| Look around | drag, scroll or pinch, `C` goes back | right stick, `R2` `L2`, `R3` goes back |
+| Move a widget | drag its heading | |
+| Hide and show widgets | the Widgets menu, `H` clears the view. The network takes the space they leave | `L3` |
+| Choose among the widgets | click, or `Tab` | press the touchpad |
+
+A PlayStation 5 controller works as soon as macOS knows it: pair it in System Settings under Bluetooth. You can connect it in the middle of a run.
+Everywhere outside the network the D-pad or the left stick goes from one thing to the next, `✕` presses it, `○` goes back and the right stick scrolls.
+At the desk `L1` and `R1` lean over, `△` jacks in and `□` opens the Workshop. Options shows the start screen.
+Where there is something to write, letters appear on the screen. Other controllers with two sticks work the same way, with their own names on the hints.
+Only choosing a file in **Exchange**, moving a widget and taking a key or button off a command need the mouse or the keyboard.
+
+**Settings → Controls** changes every key, mouse button and controller button. Each command can have two, a clash is marked, and everything can go back
+to how it came. The hints on the screen always name what is set, and the controller while you hold it. Marrow says only the usual keys out loud,
+and leaves a sentence out if yours are different.
 
 Open **Workshop** at the desk with `⌘I`. Look under the CPU cover, build a circuit or connect a home network.
 Everything there is optional. The **Undertow** quotes prices by the day. A pass or a borrowed map can expire while you sleep or after a death.
@@ -86,7 +98,7 @@ Your deck talks to you during a run: what comes close, how the trace stands, whe
 The clinic has a voice of its own. As long as it is silent, nobody has noticed you.
 Five speakers can lend it their voice, or it only writes.
 
-**Settings** (`⌘,`) has the volume of effects and voices, the difficulty, which you can change at any time, and the size of the window: as large as on a Mac
+**Settings** (`⌘,`) has the controls, the volume of effects and voices, the difficulty, which you can change at any time, and the size of the window: as large as on a Mac
 or an Apple display from 14 to 38 inches, or the whole screen. If the system reduces motion, so does the game, and you change places without flying.
 
 The game saves after every move in `~/Library/Application Support/HackerZ/save.json`. `widgets.json` next to it remembers your widgets,
@@ -133,6 +145,8 @@ The game asks before it closes. Only the tutorial has to start over after that.
 - **Your room:** `blender/create_flat.py` builds it and takes one photograph for every light: the lamp, the screens, the city and the neon signs.
   The game puts them onto a plain shape of the desk, so that you can move in it. The large screen is a hole with the network behind it.
   All of it takes about four minutes, `-- preview` makes one small picture, `-- shape` only the shape. Then export `flat` as above.
+- **Controls:** `Bindings.swift` in `Sources/HackerZControls` says which key, mouse button and controller button means what to begin with, `Command.swift`
+  next to it what there is to do. Texts name a command, as in `{waitOn}`, and `Hints` fills in what is set. What the player changes is in the settings, not in the saved game.
 - **Difficulty:** the numbers in `Balance` in `Sources/HackerZCore/Program.swift`, and what the levels change in `Difficulty.swift` next to it.
 - **Project page:** the folder `pages`. It is not online, open `pages/index.html` in a browser. The guide and the small workbench in `site.js`
   repeat numbers from `Balance`, the shop and the jobs, so change them together. Keep it free of solutions.
@@ -157,6 +171,7 @@ Then it does the most important parts again on the other two difficulties.
 |---|---|
 | `HackerZCore` | the rules, without any interface |
 | `HackerZContent` | Record 026, the small jobs, Vesper Nine, the tutorial and the scripted players |
+| `HackerZControls` | keyboard, mouse and controller: the commands, what they are bound to, and what the hints say |
 | `HackerZ` | the app: home, desk, matrix, story, sound |
 | `hackerz-sim` | the balance check |
 

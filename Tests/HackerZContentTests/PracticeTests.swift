@@ -1,5 +1,6 @@
 import Testing
 @testable import HackerZContent
+import HackerZControls
 import HackerZCore
 
 @Suite struct Practice {
@@ -116,6 +117,36 @@ import HackerZCore
         game.apply(.jackOut)
         #expect(course.spoken(in: game) == [course.trouble(in: game)])
         #expect(Course.script.contains(course.spoken(in: game)[0]))
+    }
+
+    @Test func lessonsNameTheKeysThatAreSet() throws {
+        let look = try #require(Lesson.practice.first { $0.id == "look" }), wait = try #require(Lesson.practice.first { $0.id == "wait" })
+        #expect(look.text.contains("Drag to look around, scroll to come closer. **C** puts everything back."))
+        #expect(wait.task == "Let it come. Press Space or click Wait, twice.")
+
+        var bindings = Bindings.standard
+        #expect(bindings.isStandard(.waitTick))
+        let isSet = bindings.set(.key(try #require(Key("k"))), for: .waitTick, replacing: .key(try #require(Key("space"))))
+        #expect(isSet && wait.task(Hints(bindings)) == "Let it come. Press K or click Wait, twice.")
+        #expect(wait.task(Hints(bindings, pad: .playStation)) == "Let it come. Press □, twice.")
+        #expect(wait.task(Hints(bindings, pad: .letters)) == "Let it come. Press X, twice.")
+    }
+
+    @Test(arguments: [PadKind.playStation, .letters]) func aControllerNeedsNoMouse(kind: PadKind) {
+        for lesson in Lesson.practice {
+            let words = [lesson.text(Hints(pad: kind)), lesson.task(Hints(pad: kind)) ?? ""].joined(separator: " ")
+            for word in ["{", Hints.nothing, "Click", "click", "Drag ", "scroll", "Space"] { #expect(!words.contains(word), "\(lesson.id): \(words)") }
+            #expect((lesson.task(Hints(pad: kind)) == nil) == (lesson.task == nil))
+        }
+    }
+
+    /// The recording cannot know about it.
+    @Test func marrowKeepsQuietAboutOtherKeys() {
+        var (course, game) = follow(until: "wait")
+        #expect(course.spoken(in: game, Hints()) == [course.lesson.text, course.lesson.task])
+        #expect(course.spoken(in: game, Hints(pad: .playStation)) == [course.lesson.text])
+        (course, game) = follow(until: "look")
+        #expect(course.spoken(in: game, Hints(pad: .playStation)).isEmpty)
     }
 
     @Test func readersAreNotRushed() {

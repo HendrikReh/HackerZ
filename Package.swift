@@ -11,16 +11,19 @@ let package = Package(
     targets: [
         // Rules only. No UI, no files, no clock.
         .target(name: "HackerZCore"),
+        // What a player can tell the game, and which key, mouse button or controller button says it. No UI either.
+        .target(name: "HackerZControls"),
         // Record 026, the small jobs and the leads: texts, networks and the scripted players that prove they can be won.
-        .target(name: "HackerZContent", dependencies: ["HackerZCore"], resources: [.copy("Record026"), .copy("Jobs"), .copy("Leads"), .copy("Practice")]),
+        .target(name: "HackerZContent", dependencies: ["HackerZCore", "HackerZControls"], resources: [.copy("Record026"), .copy("Jobs"), .copy("Leads"), .copy("Practice")]),
         .executableTarget(
             name: "HackerZ",
-            dependencies: ["HackerZCore", "HackerZContent"],
+            dependencies: ["HackerZCore", "HackerZContent", "HackerZControls"],
             resources: [.copy("Resources/Flat"), .copy("Resources/Models"), .copy("Resources/Textures"), .copy("Resources/Voices")],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
         .executableTarget(name: "hackerz-sim", dependencies: ["HackerZCore", "HackerZContent"]),
         .testTarget(name: "HackerZCoreTests", dependencies: ["HackerZCore"]),
-        .testTarget(name: "HackerZContentTests", dependencies: ["HackerZCore", "HackerZContent"]),
+        .testTarget(name: "HackerZControlsTests", dependencies: ["HackerZControls"]),
+        .testTarget(name: "HackerZContentTests", dependencies: ["HackerZCore", "HackerZContent", "HackerZControls"]),
     ]
 )

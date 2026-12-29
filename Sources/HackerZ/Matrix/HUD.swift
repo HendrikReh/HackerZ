@@ -1,4 +1,5 @@
 import HackerZContent
+import HackerZControls
 import HackerZCore
 import SwiftUI
 
@@ -12,7 +13,7 @@ struct HUD: View {
     var body: some View {
         VStack(spacing: 10) {
             TraceBar(trace: session.shownTrace, isLockedDown: session.state.run?.isLockedDown == true && session.shownTrace >= 100,
-                     label: status, haul: session.course == nil ? session.game.haul : nil, board: board, isLit: session.isLit(.trace)) { session.showsSettings = true }
+                     label: status, haul: session.course == nil ? session.game.haul : nil, board: board, isLit: session.isLit(.trace), hints: session.controls.hints) { session.showsSettings = true }
             GeometryReader { space in
                 FreeLayout {
                     if !board.isCleared {
@@ -85,7 +86,7 @@ private struct SignalStrip: View {
                     }
                 }
                 if let inspection = session.game.inspectMachine(id) {
-                    Button(inspection.delayPending ? "Pending" : "D  Delay B") { session.perform(.delayPulse(id)) }
+                    Button(inspection.delayPending ? "Pending" : session.controls.hints.label(.delay, "Delay B")) { session.perform(.delayPulse(id)) }
                         .buttonStyle(NeonButton()).help(inspection.delayWarning)
                         .disabled(session.isPlayingOut || inspection.delayPending)
                 }
@@ -117,6 +118,7 @@ private struct TraceBar: View {
     let haul: Int?
     let board: WidgetBoard
     let isLit: Bool
+    let hints: Hints
     let openSettings: () -> Void
 
     var body: some View {
@@ -129,8 +131,8 @@ private struct TraceBar: View {
                 Toggle("Clear the View", isOn: Binding(get: { board.isCleared }, set: { board.isCleared = $0 }))
             }
             .menuStyle(.button).buttonStyle(NeonButton(color: Theme.dim)).fixedSize()
-            .help("Show, hide or put back. H clears the view.")
-            SettingsButton(action: openSettings)
+            .help(hints.fill("Show, hide or put back. {clearView} clears the view."))
+            SettingsButton(hints: hints, action: openSettings)
         }
         // The bag is as high as the bar, and the bar as high as it needs to be.
         .fixedSize(horizontal: false, vertical: true)
@@ -182,6 +184,7 @@ private struct HereWidget: View {
     let session: Session
     @State private var phrase = ""
     @FocusState private var isTyping: Bool
+    private var hints: Hints { session.controls.hints }
 
     var body: some View {
         if let run = session.state.run, let node = session.scenario.node(run.position) {
@@ -204,23 +207,24 @@ private struct HereWidget: View {
                     if canLeave || canRead {
                         HStack(spacing: 8) {
                             if canLeave {
-                                Button("Jack Out") { session.perform(.jackOut) }.buttonStyle(NeonButton(color: Theme.green)).help("J")
+                                Button("Jack Out") { session.perform(.jackOut) }.buttonStyle(NeonButton(color: Theme.green)).help(hints.fill("{jackOut}"))
                                     .lit(session.isLit(.leave))
                             }
                             if canRead {
                                 Button("Read Files") { session.perform(.browse) }.buttonStyle(NeonButton())
-                                    .help("B: \(Balance.browseTime) ticks, +\(session.game.browseNoise)% noise")
+                                    .help(hints.fill("{readHere}: \(Balance.browseTime) ticks, +\(session.game.browseNoise)% noise"))
                                     .lit(session.isLit(.browse))
                             }
                         }
                     }
                     if session.isWaitingOn {
-                        Button("Stop Waiting") { session.waitForNews() }.buttonStyle(NeonButton(color: Theme.amber)).help("Any key")
+                        Button("Stop Waiting") { session.waitForNews() }.buttonStyle(NeonButton(color: Theme.amber)).help(hints.pad == nil ? "Any key" : "Any button")
+                            .accessibilityIdentifier(Navigator.first)
                     } else {
                         HStack(spacing: 8) {
-                            Button("Wait") { session.perform(.wait) }.help("Space: 1 tick").lit(session.isLit(.wait))
-                            Button("Wait On") { session.waitForNews() }.help("W: until something happens or ICE comes close").lit(session.isLit(.wait))
-                            Button("Files") { session.showsFiles = true }.help("F: read what you have, takes no time").lit(session.isLit(.files))
+                            Button("Wait") { session.perform(.wait) }.help(hints.fill("{waitTick}: 1 tick")).accessibilityIdentifier(Navigator.first, isEnabled: session.course == nil).lit(session.isLit(.wait))
+                            Button("Wait On") { session.waitForNews() }.help(hints.fill("{waitOn}: until something happens or ICE comes close")).lit(session.isLit(.wait))
+                            Button("Files") { session.showsFiles = true }.help(hints.fill("{files}: read what you have, takes no time")).lit(session.isLit(.files))
                         }
                         .buttonStyle(NeonButton(color: Theme.dim))
                     }
@@ -243,6 +247,7 @@ private struct HereWidget: View {
                     .overlay { Rectangle().strokeBorder(isTyping ? Theme.amber : Theme.line, lineWidth: 1) }
                     .onSubmit(speak)
                     .onExitCommand { isTyping = false }
+                    .accessibilityIdentifier(Navigator.first, isEnabled: session.course == nil)
                     .lit(session.isLit(.phrase))
                 Button("Say It", action: speak).buttonStyle(NeonButton(color: Theme.amber)).disabled(phrase.isEmpty)
             }
@@ -277,7 +282,7 @@ private struct TerminalWidget: View {
                 .frame(height: (isRoomy ? 232 : 128) * session.widgets.zoom)
                 HStack(spacing: 6) {
                     Text("›").font(session.widgets.heading).foregroundStyle(isTyping ? Theme.cyan : Theme.dim)
-                    TextField("Command", text: $session.prompt, prompt: Text(isTyping ? "help" : "T to type").foregroundStyle(Theme.dim.opacity(0.7)))
+                    TextField("Command", text: $session.prompt, prompt: Text(isTyping ? "help" : session.controls.hints.first(.type).map { "\($0) to type" } ?? "type here").foregroundStyle(Theme.dim.opacity(0.7)))
                         .textFieldStyle(.plain).font(session.widgets.caption).autocorrectionDisabled().focused($isTyping)
                         .onSubmit {
                             session.enter()
@@ -323,7 +328,7 @@ private struct DeckBar: View {
             }
             Spacer(minLength: 0)
             if session.course == nil {
-                Button("I  Workshop") { session.openWorkshop(.scope) }.buttonStyle(NeonButton())
+                Button(session.controls.hints.label(.instrument, "Workshop")) { session.openWorkshop(.scope) }.buttonStyle(NeonButton())
             }
             Text(session.objection ?? hint).font(session.widgets.caption).foregroundStyle(session.objection == nil ? Theme.dim : Theme.amber)
                 .multilineTextAlignment(.trailing)
@@ -338,7 +343,7 @@ private struct DeckBar: View {
     private func cards(_ look: ProgramCard.Look) -> some View {
         HStack(spacing: look == .full ? 8 : 5) {
             ForEach(Array(session.state.deck.enumerated()), id: \.element.id) { index, program in
-                ProgramCard(board: session.widgets, program: program, number: index + 1, level: session.state.familiarity(program),
+                ProgramCard(board: session.widgets, program: program, key: key(index), level: session.state.familiarity(program),
                             isArmed: session.armed == program.id, isRunning: isRunning(program),
                             lacksMemory: program.footprint > session.state.hardware.memory - session.game.memoryUsed, look: look) { session.arm(program.id) }
                     .lit(session.isLit(.program(program.payload)))
@@ -348,9 +353,18 @@ private struct DeckBar: View {
 
     private func isRunning(_ program: Program) -> Bool { session.state.run?.running.contains { $0.id == program.id } == true }
 
+    /// There are only nine of them. With a controller the number is still good for the terminal.
+    private func key(_ index: Int) -> String {
+        guard index < Command.programs.count else { return " " }
+        return hints.pad == nil ? hints.first(Command.programs[index]) ?? " " : "\(index + 1)"
+    }
+
+    private var hints: Hints { session.controls.hints }
+
     private var hint: String {
-        if session.armed == nil { return "Click a node to go there, or arrows and ↩.\nT to type, drag to look around." }
-        return session.targets.isEmpty ? "Nothing in reach for this.\nEsc to put it away" : "Pick a target.\nEsc to put it away"
+        guard session.armed == nil else { return hints.fill(session.targets.isEmpty ? "Nothing in reach for this.\n{putAway} to put it away" : "Pick a target.\n{putAway} to put it away") }
+        if hints.pad != nil { return hints.fill("{places} picks a place, {go} goes there.\n{nextProgram} for programs, {panels} for widgets.") }
+        return hints.fill("Click a node to go there, or {places} and {go}.\n" + (hints.first(.type) == nil ? "{look} to look around." : "{type} to type, {look} to look around."))
     }
 }
 
@@ -360,7 +374,8 @@ private struct ProgramCard: View {
 
     let board: WidgetBoard
     let program: Program
-    let number: Int
+    /// What starts it.
+    let key: String
     let level: Familiarity
     let isArmed: Bool
     let isRunning: Bool
@@ -384,14 +399,13 @@ private struct ProgramCard: View {
         .help(([program.name + ", " + status.text] + program.parts.map { "\($0.name): \($0.explanation)" } + ["Takes up \(program.footprint) memory while it runs."]).joined(separator: "\n"))
     }
 
-    /// There are only nine keys.
-    private var key: some View {
-        Text(number <= 9 ? "\(number)" : " ").font(board.caption).foregroundStyle(isArmed ? Theme.background : Theme.dim)
+    private var number: some View {
+        Text(key).font(board.caption).foregroundStyle(isArmed ? Theme.background : Theme.dim)
     }
 
     private var words: some View {
         HStack(spacing: look == .full ? 9 : 5) {
-            key
+            number
             Image(systemName: Part(program.payload).symbol).font(.system(size: look == .full ? 16 : 13))
             VStack(alignment: .leading, spacing: 2) {
                 Text(program.name).font(look == .full ? board.heading : .system(size: 10.5 * board.zoom, weight: .semibold, design: .monospaced))
@@ -404,7 +418,7 @@ private struct ProgramCard: View {
     private var symbols: some View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
-                key
+                number
                 Image(systemName: Part(program.payload).symbol).font(.system(size: 14)).frame(height: 17).foregroundStyle(isArmed ? Theme.background : status.color)
             }
             HStack(spacing: 5) {

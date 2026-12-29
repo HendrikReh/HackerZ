@@ -8,6 +8,10 @@ The Living Network: reasons to go back into a place you have already been paid f
 
 ### New
 
+- **Play with a PlayStation 5 controller.** Connect it whenever you like, also in the middle of a run. It gets you through everything, from the start screen
+  to the end of a job, and letters appear on the screen where there is something to write. Other controllers with two sticks work too.
+- **Your own controls.** Settings has a new page, Controls. Change any key, mouse button or controller button, give a command a second one,
+  see what clashes, and put things back to how they came.
 - **Machines you can watch.** Some jobs have one. Spend a tick beside it to take a reading, delay it with `D`, and jack out to keep what you recorded. The next visit can look different.
 - **A Workshop** at the desk (`⌘I`). Look under the CPU cover, build a circuit that watches a machine for you, and test it on your recordings before you take it along. In a network, `I` opens it.
 - **A home network** with an archive, and a guardian you set up yourself. Somebody may knock.
@@ -23,6 +27,8 @@ The Living Network: reasons to go back into a place you have already been paid f
 
 - **Your career goes on after the story.** Return to the city from the end screen, and look at your ending again whenever you like.
 - **A new game no longer erases the old one.** It stays on your Mac under Workshop → Living Archive → Careers.
+- **Hints name the keys you have set,** and the buttons of the controller while you hold it. That goes for the tutorial and How to Play as well.
+- **The arrow keys go from button to button** on the screens of the desk and in the menus, and Return presses. `Tab` takes you into the widgets of a network.
 - **You can click the platforms and buildings** in a network, not only the names.
 - Widgets and their text grow with the window.
 - **The network uses the free space at the sides.** It is as large as it can be without anything of it getting behind a widget.

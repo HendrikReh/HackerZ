@@ -19,7 +19,7 @@ struct EndView: View {
                         result
                         endings
                         HStack(spacing: 10) {
-                            Button("Return to city") { session.perform(.city(.resume)) }.buttonStyle(NeonButton()).keyboardShortcut(.defaultAction)
+                            Button("Return to city") { session.perform(.city(.resume)) }.buttonStyle(NeonButton()).keyboardShortcut(.defaultAction).accessibilityIdentifier(Navigator.first)
                             Button("Start Screen") { stage.goToStart() }.buttonStyle(NeonButton(color: Theme.dim))
                             Button("New Game") { session.newGame() }.buttonStyle(NeonButton(color: Theme.dim))
                         }

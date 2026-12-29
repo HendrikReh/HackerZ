@@ -1,4 +1,5 @@
 import HackerZContent
+import HackerZControls
 import HackerZCore
 import SwiftUI
 
@@ -41,6 +42,7 @@ final class Session {
     let flat: Flat
     let widgets: WidgetBoard
     @ObservationIgnored let sound: Sound
+    @ObservationIgnored let controls: Controls
     /// Nothing about the tutorial is saved.
     @ObservationIgnored private let file: SaveFile?
     @ObservationIgnored let options: Options
@@ -121,6 +123,7 @@ final class Session {
         leads = []
         self.options = options
         sound = main.sound
+        controls = main.controls
         flat = main.flat
         scenes = [scenario.id: MatrixScene(scenario, mood: main.scene.mood, flat: flat)]
         file = nil
@@ -148,6 +151,7 @@ final class Session {
         self.leads = leads
         self.options = options
         sound = Sound()
+        controls = Controls()
         let mood = Glow.Mood(), flat = Flat()
         self.flat = flat
         scenes = Dictionary(uniqueKeysWithValues: ([main] + jobs + leads).map { ($0.id, MatrixScene($0, mood: mood, flat: flat)) })
@@ -321,7 +325,8 @@ final class Session {
         let words = course.spoken(in: game)
         guard again || words != told else { return }
         told = words
-        sound.voice.read(words)
+        // The recording has the usual keys in it. Where yours are others, the card is enough.
+        sound.voice.read(course.spoken(in: game, controls.hints))
     }
 
     func proceed() {
@@ -668,7 +673,7 @@ final class Session {
         objection = nil
         if state.run?.running.contains(where: { $0.id == program }) == true {
             armed = nil
-            objection = "Already running.\nX stops the last one you started."
+            objection = "Already running.\n" + controls.hints.fill("{stopLast} stops the last one you started.")
         } else {
             armed = armed == program ? nil : program
         }
@@ -682,46 +687,75 @@ final class Session {
         focus = ordered[index.map { ($0 + step + ordered.count) % ordered.count } ?? (step > 0 ? 0 : ordered.count - 1)]
     }
 
-    /// Returns whether the key meant something.
-    func press(_ key: KeyEquivalent) -> Bool {
+    /// To the place that lies there on the screen, from the last one or from where you are.
+    func moveFocus(_ direction: Direction) {
+        guard let window = scene.window, let from = focus ?? state.run?.position else { return }
+        func spot(_ node: NodeID) -> CGRect? { scene.view.project(scene.position(node), in: window).map { CGRect(x: $0.x - 20, y: $0.y - 14, width: 40, height: 28) } }
+        let places = targets.filter { $0 != from }.compactMap { node in spot(node).map { (node: node, frame: $0) } }
+        guard let start = spot(from), let index = Focus.next(from: start, direction, among: places.map(\.frame)) else { return }
+        focus = places[index].node
+    }
+
+    /// Goes through the programs that are not running, round and round.
+    private func armNext(by step: Int) {
+        let free = state.deck.map(\.id).filter { id in state.run?.running.contains { $0.id == id } != true }
+        guard !free.isEmpty, !isPlayingOut else { return }
+        objection = nil
+        armed = free[armed.flatMap(free.firstIndex).map { ($0 + step + free.count) % free.count } ?? (step > 0 ? 0 : free.count - 1)]
+        // Right here if that makes sense, or where nothing else does.
+        let targets = targets, here = state.run?.position
+        focus = targets.first { $0 == here } ?? (targets.count == 1 ? targets[0] : nil)
+    }
+
+    /// What the mouse is on, also if that is not a name.
+    func point(at place: CGPoint) { focus = scene.window.flatMap { scene.pick(place, in: $0, game: game) } }
+
+    /// Does what a command means in here. Returns whether it means anything.
+    func obey(_ command: Command) -> Bool {
         guard shownPhase == .run, !isAtStart else { return false }
-        if scene.isCrossing {
-            scene.skipFlight()
-            return true
-        }
-        if isWaitingOn {
-            isWaitingOn = false
-            return true
-        }
-        if showsFiles {
-            guard key == .escape || key == "f" else { return false }
-            showsFiles = false
-            return true
-        }
-        switch key {
-        case .leftArrow, .upArrow: moveFocus(by: -1)
-        case .rightArrow, .downArrow: moveFocus(by: 1)
-        case .return: if let focus { choose(focus) } else if !isPlayingOut { proceed() }
-        case .escape: armed = nil; objection = nil
-        case .space: perform(.wait)
-        case "w": waitForNews()
-        case "i": openWorkshop(.scope)
-        case "d":
-            if let id = game.localMachineIDs.first { perform(.delayPulse(id)) }
-        case "x": if let last = state.run?.running.last { perform(.stop(last.id)) }
-        case "b": perform(.browse)
-        case "j": perform(.jackOut)
-        case "f": showsFiles = true
-        case "c": scene.recentre()
-        case "h": widgets.isCleared.toggle()
-        case "t":
+        switch command {
+        case .go: if let focus { choose(focus) } else if !isPlayingOut { proceed() }
+        case .putAway: armed = nil; objection = nil
+        case .previousPlace: moveFocus(by: -1)
+        case .nextPlace: moveFocus(by: 1)
+        case .placeLeft: moveFocus(.left)
+        case .placeRight: moveFocus(.right)
+        case .placeAbove: moveFocus(.up)
+        case .placeBelow: moveFocus(.down)
+        case .previousProgram: armNext(by: -1)
+        case .nextProgram: armNext(by: 1)
+        case .waitTick: perform(.wait)
+        case .waitOn: waitForNews()
+        case .instrument: openWorkshop(.scope)
+        case .delay: if let id = game.localMachineIDs.first { perform(.delayPulse(id)) }
+        case .stopLast: if let last = state.run?.running.last { perform(.stop(last.id)) }
+        case .readHere: perform(.browse)
+        case .jackOut: perform(.jackOut)
+        case .files: showsFiles.toggle()
+        case .recentre: scene.recentre()
+        case .clearView: widgets.isCleared.toggle()
+        case .type:
             if !widgets.isShown(.log) || widgets.isCleared { widgets.show(.log, true) }
             isTyping = true
         default:
-            guard let number = key.character.wholeNumberValue, number >= 1, state.deck.indices.contains(number - 1) else { return false }
-            arm(state.deck[number - 1].id)
+            guard let place = command.program, state.deck.indices.contains(place) else { return false }
+            arm(state.deck[place].id)
         }
         return true
+    }
+
+    /// Turns the view or comes closer, as far as a mouse would for so many points.
+    func look(_ command: Command, by points: Float) {
+        guard shownPhase == .run, !isAtStart, !scene.isCrossing else { return }
+        switch command {
+        case .turnLeft: scene.turn(points, 0)
+        case .turnRight: scene.turn(-points, 0)
+        case .turnUp: scene.turn(0, -points)
+        case .turnDown: scene.turn(0, points)
+        case .zoomIn: scene.zoom(exp(-points * 0.004))
+        case .zoomOut: scene.zoom(exp(points * 0.004))
+        default: break
+        }
     }
 
     // MARK: The terminal
@@ -776,27 +810,31 @@ final class Session {
     }
 
     /// Keys that a line of text has no use for. Returns whether this was one.
-    func pressWhileTyping(_ key: KeyEquivalent) -> Bool {
-        switch key {
-        case .upArrow, .downArrow:
+    func pressWhileTyping(_ key: Key) -> Bool {
+        switch key.name {
+        case "up", "down":
             guard !history.isEmpty else { return true }
-            let next = (recalled ?? history.count) + (key == .upArrow ? -1 : 1)
+            let next = (recalled ?? history.count) + (key.name == "up" ? -1 : 1)
             recalled = min(history.count, max(0, next))
             prompt = history.indices.contains(recalled!) ? history[recalled!] : ""
             completions = nil
-        case .tab:
-            if let (all, index) = completions, prompt == all[index] {
-                completions = (all, (index + 1) % all.count)
-            } else {
-                let all = Shell.completions(of: prompt, in: game)
-                guard !all.isEmpty else { return true }
-                completions = (all, 0)
-            }
-            prompt = completions!.all[completions!.index]
-        case .escape: isTyping = false
+        case "tab": complete()
+        case "escape": isTyping = false
         default: return false
         }
         return true
+    }
+
+    /// Finishes the word, or offers the next one that would fit.
+    func complete() {
+        if let (all, index) = completions, prompt == all[index] {
+            completions = (all, (index + 1) % all.count)
+        } else {
+            let all = Shell.completions(of: prompt, in: game)
+            guard !all.isEmpty else { return }
+            completions = (all, 0)
+        }
+        prompt = completions!.all[completions!.index]
     }
 
     // MARK: Telling the story

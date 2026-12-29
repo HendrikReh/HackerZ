@@ -63,6 +63,7 @@ struct FilesPanel: View {
             .buttonStyle(.plain)
             .lit(session.isLit(.document(document.id)), margin: 0)
             .accessibilityLabel("\(document.title), from \(document.sender)\(isNew ? ", unread" : "")")
+            .accessibilityIdentifier(Navigator.first, isEnabled: isOpen && session.course == nil && session.shownPhase == .run)
         }
     }
 }

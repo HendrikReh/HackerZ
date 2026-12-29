@@ -1,3 +1,4 @@
+import HackerZControls
 import HackerZCore
 import SwiftUI
 
@@ -8,7 +9,6 @@ struct StartView: View {
     @Environment(Stage.self) private var stage
     @AppStorage("practised") private var hasPractised = false
     @State private var chosen = Entry.continueGame
-    @FocusState private var hasKeys: Bool
 
     private enum Entry: Hashable { case continueGame, newGame, tutorial, help, settings, about, quit }
 
@@ -48,20 +48,12 @@ struct StartView: View {
             // The camera sways, so the network needs some room to spare.
             .onChange(of: size, initial: true) { session.scene.fit(size, ((Self.column + 40) * scale, size.width * 0.1)) }
         }
-        .focusable().focusEffectDisabled().focused($hasKeys)
-        .onKeyPress(.upArrow) { step(-1) }
-        .onKeyPress(.downArrow) { step(1) }
-        .onKeyPress(.return) { open(chosen); return .handled }
-        .onKeyPress(.space) { open(chosen); return .handled }
         .onAppear {
             chosen = entries[0]
-            hasKeys = true
+            session.controls.startScreen = obey
             session.sound.playTheme()
         }
-        .onChange(of: session.showsHelp) { hasKeys = true }
-        .onChange(of: session.showsSettings) { hasKeys = true }
-        .onChange(of: showsAbout) { hasKeys = true }
-        .onChange(of: session.asksForNewGame) { hasKeys = true }
+        .onDisappear { session.controls.startScreen = nil }
     }
 
     private static let column: CGFloat = 440
@@ -80,9 +72,15 @@ struct StartView: View {
         let seen = endings.count { session.endingsSeen.contains($0.id) }
         return VStack(alignment: .leading, spacing: 5) {
             Text("\(session.main.title). \(seen == 0 ? "\(endings.count) ways it can end." : "You have seen \(seen) of \(endings.count) endings.")")
-            Text("Arrow keys and Return, or the mouse.")
+            Text(start)
         }
         .font(Theme.small).foregroundStyle(Theme.dim)
+    }
+
+    private var start: String {
+        let hints = session.controls.hints
+        if hints.pad != nil { return hints.fill((hints.together([.up, .down, .left, .right]) ?? Hints.nothing) + " and {press}.").capitalizedAtStart }
+        return hints.fill("{up} {down} and {press}, or the mouse." + (session.controls.pad == nil ? "" : " Or your controller."))
     }
 
     private func name(of entry: Entry) -> String {
@@ -99,7 +97,7 @@ struct StartView: View {
 
     private func note(on entry: Entry) -> String? {
         if entry == .tutorial, !hasPractised { return "New here? A practice job, step by step." }
-        if entry == .settings, chosen == .settings { return "Sound, difficulty, display" }
+        if entry == .settings, chosen == .settings { return "Sound, difficulty, display, controls" }
         guard entry == .continueGame else { return nil }
         let state = session.state
         let place = switch state.phase {
@@ -112,10 +110,16 @@ struct StartView: View {
         return "\(Session.label(state.version)), day \(state.day), \(place), \(state.career.credits.inCredits)" + (state.difficulty == .normal ? "" : ", " + state.difficulty.rawValue)
     }
 
-    private func step(_ by: Int) -> KeyPress.Result {
+    private func obey(_ command: Command) -> Bool {
         let index = entries.firstIndex(of: chosen) ?? 0
-        chosen = entries[(index + by + entries.count) % entries.count]
-        return .handled
+        switch command {
+        case .up: chosen = entries[(index + entries.count - 1) % entries.count]
+        case .down: chosen = entries[(index + 1) % entries.count]
+        // Quitting asks first, and whoever calls has to be back by then.
+        case .press: RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { open(chosen) } }
+        default: return false
+        }
+        return true
     }
 
     private func open(_ entry: Entry) {
@@ -160,10 +164,12 @@ private struct MenuRow: View {
 
 /// The rules in one look. Opens from the start screen and from the Help menu.
 struct HowToPlay: View {
+    /// The keys as they are set, or the buttons if a controller is in use.
+    let hints: Hints
     @Environment(\.dismiss) private var dismiss
 
     private static let ideas = [
-        ("Your desk", "Click what you want to use. The left screen has your mail, the jobs and the news, the right one your programs. The large one is the way in, and the lamp ends the day."),
+        ("Your desk", "{click} what you want to use. The left screen has your mail, the jobs and the news, the right one your programs. The large one is the way in, and the lamp ends the day."),
         ("The job", "Break into the clinic, take Record 026 from the vault, and leave through an exit. Or start with something smaller."),
         ("Money", "Smaller jobs and whatever else a Leech can copy pay for a better machine in the shop. It is yours once you are out. Reputation opens doors."),
         ("Time", "Nothing moves until you do. Think as long as you like."),
@@ -171,7 +177,7 @@ struct HowToPlay: View {
     ]
     private static let programs = [
         ("What they do", "A Leech copies, a Breaker opens locks, a Lull puts ICE to sleep. Without a Leech you come home with nothing."),
-        ("Building", "At the workbench, on the right screen: pick what it does, how it hides and how it gets there, then Build. Click a finished program to change it."),
+        ("Building", "At the workbench, on the right screen: pick what it does, how it hides and how it gets there, then Build. {click} a finished program to change it."),
         ("Size", "The parts add up. A quiet Drift Breaker is 3 + 1 = 4, on disk and in memory while it runs."),
     ]
     private static let dangers = [
@@ -179,12 +185,18 @@ struct HowToPlay: View {
         ("ICE learns", "What you use often gets louder, then stops working. Change your tricks."),
         ("Dying", "The next copy of you wakes up a day later, with one memory less and without your programs. Your machine and your money stay."),
     ]
-    private static let keys = [
-        ("Click, or ← → and ↩", "Go to a node"), ("1 to 9", "Start a program, pick a target"), ("X", "Stop the last program"),
-        ("Space", "Wait one tick"), ("W", "Wait until something happens"), ("B", "Read the files at this node"), ("F", "Read what you have"),
-        ("J", "Leave, at an exit"), ("Drag, scroll", "Look around"), ("C", "Back to the usual view"), ("H", "Hide or show the widgets"),
-        ("T", "Type commands instead"),
-    ]
+    private var keys: [(String, String)] {
+        func row(_ template: String, _ meaning: String) -> (String, String) { (hints.fill(template).capitalizedAtStart, meaning) }
+        func rows(_ commands: [(Command, String)]) -> [(String, String)] { commands.compactMap { command, meaning in hints.first(command).map { ($0, meaning) } } }
+        let isPad = hints.pad != nil
+        return [row(isPad ? "{places}, {go}" : "Click, or {places} and {go}", "Go to a node")]
+            + (isPad ? [row("{previousProgram} {nextProgram}", "Pick a program, then a target")] : hints.together(Command.programs).map { [($0, "Start a program, pick a target")] } ?? [])
+            + rows([(.stopLast, "Stop the last program"), (.waitTick, "Wait one tick"), (.waitOn, "Wait until something happens"), (.readHere, "Read the files at this node"),
+                    (.files, "Read what you have"), (.jackOut, "Leave, at an exit")])
+            + [row(isPad ? "{look}" : "{look}, {zoom}", "Look around")]
+            + (isPad ? [row("{zoomIn} {zoomOut}", "Closer, further away")] : [])
+            + rows([(.recentre, "Back to the usual view"), (.clearView, "Hide or show the widgets"), (.panels, "Into the widgets, and back"), (.type, "Type commands instead")])
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -196,9 +208,9 @@ struct HowToPlay: View {
                     Panel(title: "What gets you") { texts(Self.dangers) }
                 }
                 VStack(spacing: 14) {
-                    Panel(title: "Keys in the network") {
+                    Panel(title: hints.pad == nil ? "Keys in the network" : "Controller in the network") {
                         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 5) {
-                            ForEach(Self.keys, id: \.0) { key in
+                            ForEach(keys, id: \.1) { key in
                                 GridRow {
                                     Text(key.0).font(Theme.heading).foregroundStyle(Theme.amber).fixedSize()
                                     Text(key.1).font(Theme.small).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -211,7 +223,7 @@ struct HowToPlay: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             HStack {
-                Text("The Tutorial on the start screen shows most of this, step by step.").font(Theme.small).foregroundStyle(Theme.dim)
+                Text("The Tutorial on the start screen shows most of this, step by step. Settings has all the controls, and changes them.").font(Theme.small).foregroundStyle(Theme.dim)
                 Spacer()
                 Button("Got It") { dismiss() }.buttonStyle(NeonButton(isLarge: true)).keyboardShortcut(.defaultAction)
             }
@@ -225,7 +237,7 @@ struct HowToPlay: View {
     }
 
     private func text(_ text: String) -> some View {
-        Text(text).font(.system(size: 13.5, design: .serif)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+        Text(hints.fill(text)).font(.system(size: 13.5, design: .serif)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
     }
 
     private func texts(_ texts: [(String, String)]) -> some View {

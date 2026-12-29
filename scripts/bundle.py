@@ -60,6 +60,7 @@ def bundle(product, folder, swift):
         CFBundleInfoDictionaryVersion="6.0", CFBundleVersion=VERSION, CFBundleShortVersionString=VERSION,
         CFBundleDevelopmentRegion="en", CFBundleSupportedPlatforms=["MacOSX"],
         LSApplicationCategoryType="public.app-category.puzzle-games", LSMinimumSystemVersion="27.0",
+        GCSupportsControllerUserInteraction=True, GCSupportedGameControllers=[{"ProfileName": "ExtendedGamepad"}],
         NSHighResolutionCapable=True, NSPrincipalClass="NSApplication", NSHumanReadableCopyright="© 2026 Hendrik Reh",
         HackerZBuild=build_name(), HackerZSwift=swift,
     )))

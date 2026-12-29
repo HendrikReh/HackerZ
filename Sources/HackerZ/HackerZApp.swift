@@ -1,4 +1,5 @@
 import HackerZContent
+import HackerZControls
 import HackerZCore
 import SwiftUI
 
@@ -31,7 +32,7 @@ struct HackerZApp: App {
             }
             .frame(minWidth: 1240, minHeight: 740)
             .preferredColorScheme(.dark)
-            .background(WindowReader { display.attach($0, size: launch.stage?.main.options.window) })
+            .background(WindowReader { display.attach($0, size: launch.stage?.main.options.window); launch.stage?.main.controls.window = $0 })
             .overlay { Theme.background.opacity(showsAbout ? 0.4 : 0).ignoresSafeArea().allowsHitTesting(false).animation(.easeOut(duration: 0.2), value: showsAbout) }
             // Out here, because it also has to work when the game could not be loaded.
             .sheet(isPresented: $showsAbout) { AboutView() }
@@ -42,13 +43,14 @@ struct HackerZApp: App {
                 Button("About HackerZ") { showsAbout = true }
             }
             CommandGroup(replacing: .appSettings) {
-                Button("Settings…") { launch.stage?.session.showsSettings = true }.keyboardShortcut(",").disabled(launch.stage == nil)
+                Button("Settings…") { launch.stage?.session.showsSettings = true }.keyboardShortcut(shortcut(.settings)).disabled(launch.stage == nil)
             }
             CommandGroup(replacing: .newItem) {
                 Button("New Game…") { launch.stage?.main.newGame() }
-                    .keyboardShortcut("n")
+                    .keyboardShortcut(shortcut(.newGame))
                     .disabled(launch.stage?.practice != nil || launch.stage == nil)
                 Button("Start Screen") { launch.stage?.goToStart() }
+                    .keyboardShortcut(shortcut(.startScreen))
                     .disabled(launch.stage?.session.isAtStart != false)
             }
             CommandGroup(before: .toolbar) {
@@ -62,7 +64,7 @@ struct HackerZApp: App {
                     .disabled(launch.stage?.practice != nil || launch.stage == nil)
             }
             CommandMenu("Sound") {
-                Toggle("Mute", isOn: $isMuted).keyboardShortcut("m", modifiers: [.command, .shift])
+                Toggle("Mute", isOn: $isMuted).keyboardShortcut(shortcut(.mute))
                 Divider()
                 if let main = launch.stage?.main { VoiceMenu(voice: main.sound.voice, sample: Phrasebook(main.main).sample) }
             }
@@ -76,6 +78,9 @@ struct HackerZApp: App {
         }
         .onChange(of: speaker, initial: true) { launch.stage?.main.sound.voice.speaker = speaker }
     }
+
+    /// Only shows it. `Controls` hears every key before the menu does.
+    private func shortcut(_ command: Command) -> KeyboardShortcut? { launch.stage?.main.controls.shortcut(command) }
 }
 
 private final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -150,7 +155,7 @@ struct Options {
 }
 
 struct RootView: View {
-    let stage: Stage
+    @Bindable var stage: Stage
     /// The one on the screen.
     @Bindable var session: Session
     let display: Display
@@ -198,12 +203,18 @@ struct RootView: View {
         .sheet(isPresented: $session.showsWorkshop) {
             WorkshopView(session: session).environment(\.panelZoom, panelZoom)
         }
-        .sheet(isPresented: $session.showsHelp) { HowToPlay() }
+        .sheet(isPresented: $session.showsHelp) { HowToPlay(hints: session.controls.hints) }
         .sheet(isPresented: $session.showsSettings, onDismiss: display.goOn) { SettingsView(main: stage.main, display: display) }
         .confirmationDialog("Start again from Z.01?", isPresented: $session.asksForNewGame) {
             Button("Start Again") { session.startAgain() }
         } message: {
             Text("The current save stays in Workshop → Living Archive → Careers. A fresh career starts with no inheritance.")
+        }
+        .confirmationDialog("Leave the tutorial?", isPresented: $stage.asksToLeave) {
+            Button("Leave Tutorial") { stage.goToStart() }
+            Button("Stay", role: .cancel) {}.keyboardShortcut(.defaultAction)
+        } message: {
+            Text("It will start from the beginning next time.")
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in session.sound.isInFront = true }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in session.sound.isInFront = false }

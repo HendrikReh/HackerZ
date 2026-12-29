@@ -6,6 +6,9 @@ extension Session {
     /// What went wrong in the tutorial, once you have seen it happen.
     var trouble: String? { isPlayingOut ? nil : course?.trouble(in: game) }
 
+    /// Changes with everything the tutorial wants next.
+    var lessonStep: Int { course.map { $0.index * 2 + ($0.canContinue(game) ? 1 : 0) } ?? 0 }
+
     /// Whether the tutorial points at this right now. Of several things to do, only the next one lights up.
     func isLit(_ spot: Lesson.Spot) -> Bool {
         guard let course, course.lesson.spots.contains(spot), course.trouble(in: game) == nil, !course.isDone(game) else { return false }
@@ -51,6 +54,7 @@ private struct Lit: ViewModifier {
                     .allowsHitTesting(false)
             }
         }
+        .accessibilityIdentifier(Navigator.first, isEnabled: isOn)
     }
 }
 
@@ -65,14 +69,14 @@ struct CoachCard: View {
         if let course = session.course {
             Magnified.view(scale) { card(course) }
                 .onChange(of: course.index, initial: true) {
-                    let lesson = course.lesson
-                    AccessibilityNotification.Announcement([lesson.title, lesson.text, lesson.task].compactMap { $0 }.joined(separator: ". ")).post()
+                    let lesson = course.lesson, hints = session.controls.hints
+                    AccessibilityNotification.Announcement([lesson.title, lesson.text(hints), lesson.task(hints)].compactMap { $0 }.joined(separator: ". ")).post()
                 }
         }
     }
 
     private func card(_ course: Course) -> some View {
-        let lesson = course.lesson, trouble = session.trouble, isDone = course.isDone(session.game)
+        let lesson = course.lesson, trouble = session.trouble, isDone = course.isDone(session.game), hints = session.controls.hints
         return VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .firstTextBaseline) {
                 Text((trouble == nil ? lesson.title : "One step back").uppercased()).font(Theme.heading).kerning(1.5).foregroundStyle(Theme.pink)
@@ -80,13 +84,13 @@ struct CoachCard: View {
                 Spacer()
                 Text("Marrow, \(course.index + 1) of \(course.lessons.count)").font(Theme.small).foregroundStyle(Theme.dim)
             }
-            Prose(text: trouble ?? lesson.text)
+            Prose(text: trouble ?? lesson.text(hints))
             if trouble == nil {
-                if let task = lesson.task {
+                if let task = lesson.task(hints) {
                     Label(task, systemImage: isDone ? "checkmark.square.fill" : "arrow.right").font(Theme.body.weight(.semibold))
                         .foregroundStyle(isDone ? Theme.green : Theme.pink).fixedSize(horizontal: false, vertical: true)
                 }
-                if !isDone, let note = lesson.note(session.game) {
+                if !isDone, let note = lesson.note(session.game, hints) {
                     Text(note).font(Theme.small).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -120,7 +124,8 @@ struct CoachCard: View {
                 }
             }
             if course.canContinue(session.game) {
-                Button("Next") { session.proceed() }.buttonStyle(NeonButton(color: Theme.pink)).keyboardShortcut(.defaultAction).help("↩")
+                Button("Next") { session.proceed() }.buttonStyle(NeonButton(color: Theme.pink)).keyboardShortcut(.defaultAction).help(session.controls.hints.fill("{press}"))
+                    .accessibilityIdentifier(Navigator.first)
             }
         }
         .disabled(session.isPlayingOut)
@@ -197,7 +202,7 @@ struct PracticeEndView: View {
                 }
                 HStack(spacing: 10) {
                     Button(stage.hasOpenGame ? "Back to Your Game" : "Start the Real Job") { stage.playForReal() }
-                        .buttonStyle(NeonButton(color: Theme.pink, isLarge: true)).keyboardShortcut(.defaultAction)
+                        .buttonStyle(NeonButton(color: Theme.pink, isLarge: true)).keyboardShortcut(.defaultAction).accessibilityIdentifier(Navigator.first)
                     Button("Start Screen") { stage.goToStart() }.buttonStyle(NeonButton(color: Theme.dim, isLarge: true))
                 }
             }

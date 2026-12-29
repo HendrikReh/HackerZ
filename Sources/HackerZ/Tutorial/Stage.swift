@@ -8,10 +8,13 @@ final class Stage {
     let main: Session
     private(set) var practice: Session?
     @ObservationIgnored private let practiceJob: Scenario
+    /// Nothing about the tutorial is saved, and one button is quickly pressed.
+    var asksToLeave = false
 
     init(_ main: Session, practiceJob: Scenario) {
         self.main = main
         self.practiceJob = practiceJob
+        main.controls.start(self)
     }
 
     var session: Session { practice ?? main }
@@ -35,6 +38,11 @@ final class Stage {
             practice = nil
             main.standAside()
         }
+    }
+
+    /// To the start screen, and from there back into the game.
+    func toggleStart() {
+        if practice != nil { asksToLeave = true } else if !main.isAtStart { goToStart() } else if main.hasGame { main.continueGame() }
     }
 
     /// From the tutorial into the real thing.

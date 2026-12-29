@@ -1,30 +1,33 @@
 import HackerZContent
+import HackerZControls
 import HackerZCore
 import SwiftUI
 
-/// Sound, difficulty and display. Opens with ⌘, and from everywhere in the game.
+/// Sound, difficulty and display, and the controls on a page of their own. Opens from everywhere in the game.
 struct SettingsView: View {
     /// The real game, also while the tutorial is running.
     let main: Session
     let display: Display
     @Environment(\.dismiss) private var dismiss
+    @State private var page = Page.general
     @AppStorage("mute") private var isMuted = false
     @AppStorage(Sound.volumeKey) private var volume = 1.0
     @AppStorage(Voice.volumeKey) private var voiceVolume = 1.0
     @AppStorage(Voice.modeKey) private var voiceMode = Voice.Mode.spoken
     @AppStorage(Voice.speakerKey) private var speaker = Voice.Speaker.heart
 
+    private enum Page: String, CaseIterable { case general = "Sound, Difficulty, Display", controls = "Controls" }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Settings").font(.system(size: 28, weight: .black, design: .monospaced)).accessibilityAddTraits(.isHeader)
-            HStack(alignment: .top, spacing: 14) {
-                VStack(spacing: 14) {
-                    Panel(title: "Sound") { sound }
-                    Panel(title: "Difficulty") { difficulty }
-                }
-                Panel(title: "Display") { screen }.frame(width: 350)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 20) {
+                Text("Settings").font(.system(size: 28, weight: .black, design: .monospaced)).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 6) { ForEach(Page.allCases, id: \.self, content: tab) }
             }
-            .fixedSize(horizontal: false, vertical: true)
+            switch page {
+            case .general: general
+            case .controls: ControlsPage(controls: main.controls)
+            }
             HStack {
                 Text("Everything applies at once.").font(Theme.small).foregroundStyle(Theme.dim)
                 Spacer()
@@ -37,6 +40,31 @@ struct SettingsView: View {
         .foregroundStyle(Theme.text).font(Theme.body).tint(Theme.cyan)
         // Esc closes it too. A button can only have one key.
         .background { Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
+    }
+
+    private func tab(_ page: Page) -> some View {
+        let isChosen = page == self.page
+        return Button { self.page = page } label: {
+            Text(page.rawValue).font(Theme.heading).frame(maxWidth: .infinity).padding(.vertical, 8)
+                .foregroundStyle(isChosen ? Theme.cyan : Theme.text)
+                .background(isChosen ? Theme.cyan.opacity(0.16) : Theme.panel)
+                .overlay { Rectangle().strokeBorder(isChosen ? Theme.cyan : Theme.line, lineWidth: 1) }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+        .accessibilityIdentifier(Navigator.first, isEnabled: isChosen)
+    }
+
+    private var general: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(spacing: 14) {
+                Panel(title: "Sound") { sound }
+                Panel(title: "Difficulty") { difficulty }
+            }
+            Panel(title: "Display") { screen }.frame(width: 350)
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Sound
@@ -138,10 +166,11 @@ private struct Choice: View {
 
 /// A small gear that opens the settings.
 struct SettingsButton: View {
+    let hints: Hints
     let action: () -> Void
     var body: some View {
         Button(action: action) { Image(systemName: "gearshape") }
-            .buttonStyle(NeonButton(color: Theme.dim)).help("Settings: sound, difficulty, display (⌘,)").accessibilityLabel("Settings")
+            .buttonStyle(NeonButton(color: Theme.dim)).help("Settings: sound, difficulty, display, controls" + (hints.first(.settings).map { " (\($0))" } ?? "")).accessibilityLabel("Settings")
     }
 }
 

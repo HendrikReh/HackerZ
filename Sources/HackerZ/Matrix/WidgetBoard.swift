@@ -213,7 +213,7 @@ struct WidgetFrame<Content: View>: View {
                 }
                 .buttonStyle(.plain).foregroundStyle(Theme.dim)
                 .help("Hide. The Widgets menu at the top brings it back.")
-                .accessibilityLabel("Hide \(widget.title)")
+                .accessibilityLabel("Hide \(widget.title)").accessibilityIdentifier(Navigator.aside)
             }
         }
         .frame(height: 18 * board.zoom)

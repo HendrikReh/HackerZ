@@ -1,3 +1,4 @@
+import HackerZControls
 import HackerZCore
 
 /// How far somebody is in the tutorial. Watches the game and never changes it.
@@ -69,10 +70,10 @@ public struct Course: Sendable {
 
     // MARK: Out loud
 
-    /// What Marrow reads out right now. All of it is on the screen too.
-    public func spoken(in game: Game) -> [String] {
+    /// What Marrow reads out right now. All of it is on the screen too, word for word.
+    public func spoken(in game: Game, _ hints: Hints = Hints()) -> [String] {
         if game.state.phase == .verdict { return Self.farewell }
-        return trouble(in: game).map { [$0] } ?? lesson.spoken
+        return trouble(in: game).map { [$0] } ?? lesson.spoken(hints)
     }
 
     /// Everything Marrow ever reads out. voices/make_voices.py records it.

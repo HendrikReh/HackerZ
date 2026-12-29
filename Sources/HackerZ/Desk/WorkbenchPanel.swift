@@ -122,7 +122,7 @@ struct WorkbenchPanel: View {
     private func deck(scrolls: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(session.state.deck.isEmpty ? "Your disk" : "Your disk (click to change)").font(Theme.small).foregroundStyle(Theme.dim)
+                Text(session.state.deck.isEmpty ? "Your disk" : session.controls.hints.fill("Your disk ({click} to change)")).font(Theme.small).foregroundStyle(Theme.dim)
                 Spacer()
                 Text("\(session.game.diskUsed) of \(session.game.disk) used").font(Theme.small).foregroundStyle(Theme.dim)
             }
@@ -169,7 +169,7 @@ struct WorkbenchPanel: View {
                     .accessibilityAddTraits(editing == program.id ? .isSelected : [])
                     Button { session.perform(.scrap(program.id)) } label: { Image(systemName: "xmark").frame(width: 20, height: 20).contentShape(Rectangle()) }
                         .buttonStyle(.plain).foregroundStyle(Theme.dim)
-                        .accessibilityLabel("Remove \(program.name)")
+                        .accessibilityLabel("Remove \(program.name)").accessibilityIdentifier(Navigator.aside)
                 }
             }
         }

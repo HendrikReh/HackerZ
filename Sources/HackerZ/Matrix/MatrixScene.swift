@@ -59,6 +59,7 @@ final class MatrixScene {
     @ObservationIgnored private var growths: [(entity: Entity, size: SIMD3<Float>, onlyInLength: Bool, age: Float)] = []
     /// The space for the network, to find it again when there is more of it.
     @ObservationIgnored private var room: (size: CGSize, left: CGFloat, right: CGFloat, taken: [CGRect]?)?
+    var window: CGSize? { room?.size }
     /// The height of the tutor's card, which stands in front of the network.
     @ObservationIgnored private var card: CGFloat = 0
     @ObservationIgnored private var ice: [String: Entity] = [:]

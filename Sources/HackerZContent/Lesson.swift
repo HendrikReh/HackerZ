@@ -1,3 +1,4 @@
+import HackerZControls
 import HackerZCore
 
 /// One thing the tutorial teaches, and how it knows that you have done it.
@@ -14,25 +15,40 @@ public struct Lesson: Identifiable, Sendable {
 
     public let id: String
     public let title: String
-    /// Marrow speaking. May use bold and italics.
-    public let text: String
+    /// Marrow speaking. May use bold and italics, and names commands instead of keys, as in `{waitOn}`.
+    private let words: String
     /// What to do. `nil` if it is enough to read.
-    public let task: String?
+    private let work: String?
     public let spots: Set<Spot>
     /// Whether this happens inside the network.
     public let isInside: Bool
     /// The answer, for those who ask for it.
     public let answer: String?
     /// Something to add in some situations.
-    public let note: @Sendable (Game) -> String?
+    private let remark: @Sendable (Game) -> String?
     public let isDone: @Sendable (Game) -> Bool
     /// There is something to read when it is done, so the tutorial does not hurry on by itself.
     public private(set) var pauses = false
     /// Nobody undoes this one inside the network. Who has done it has left everything before it behind.
     public private(set) var isMilestone = false
 
+    // MARK: In words
+
+    /// As Marrow has recorded it: with the keys and the mouse everybody starts with.
+    public var text: String { text(Hints()) }
+    public var task: String? { task(Hints()) }
+
+    /// As it is on the screen, for whatever you have in your hands.
+    public func text(_ hints: Hints) -> String { hints.fill(hints.pad == nil ? words : Self.onPad[id]?.text ?? words) }
+    public func task(_ hints: Hints) -> String? { (hints.pad == nil ? work : Self.onPad[id]?.task ?? work).map(hints.fill) }
+    public func note(_ game: Game, _ hints: Hints = Hints()) -> String? { remark(game).map(hints.fill) }
+
     /// First what it is about, then what to do.
     var spoken: [String] { [text] + (task.map { [$0] } ?? []) }
+    /// Only what is still true. Marrow knows nothing of a key you have changed, or of a controller.
+    func spoken(_ hints: Hints) -> [String] {
+        [(text, text(hints)), (task, task(hints))].compactMap { recorded, shown in recorded == shown ? recorded : nil }
+    }
 
     fileprivate func pausing() -> Lesson { var lesson = self; lesson.pauses = true; return lesson }
     fileprivate func milestone() -> Lesson { var lesson = self; lesson.isMilestone = true; return lesson }
@@ -42,12 +58,12 @@ public struct Lesson: Identifiable, Sendable {
          note: @escaping @Sendable (Game) -> String? = { _ in nil }, isDone: @escaping @Sendable (Game) -> Bool) {
         self.id = id
         self.title = title
-        self.text = text
-        self.task = task
+        words = text
+        work = task
         self.spots = spots
         self.isInside = isInside
         self.answer = answer
-        self.note = note
+        remark = note
         self.isDone = isDone
     }
 
@@ -66,7 +82,7 @@ extension Game {
     /// A Mirror is no use here, there is no badge to go with it.
     fileprivate func hasUsable(_ payload: Payload) -> Bool { state.deck.contains { $0.payload == payload && $0.mask != .mirror } }
     fileprivate var mirrorNote: String? {
-        state.deck.contains { $0.mask == .mirror } ? "A Mirror needs the badge of somebody who works there, and nobody does. Click it in the list and pick another way to hide." : nil
+        state.deck.contains { $0.mask == .mirror } ? "A Mirror needs the badge of somebody who works there, and nobody does. Choose it in the list and pick another way to hide." : nil
     }
 
     /// Whether everything is on the disk that the practice job takes.
@@ -103,13 +119,13 @@ extension Lesson {
                note: { $0.isPackedForPractice ? nil : "Something is missing. You need a Leech, a Breaker and a Lull." }) { $0.state.phase == .run },
 
         Lesson("look", "The network",
-               "The white ring is you. Blue is open, amber is locked, green is a way out, and red is trouble. Drag to look around, scroll to come closer. **C** puts everything back."),
+               "The white ring is you. Blue is open, amber is locked, green is a way out, and red is trouble. {look} to look around, {zoom} to come closer. **{recentre}** puts everything back."),
         Lesson("trace", "Time and trace",
                "Nothing moves until you do, so think as long as you like. Whatever you do takes *ticks*. Time and noise both feed the trace, and at 100% they lock the house. Your first 8 ticks are free, because you still remember the harbour.",
                spots: [.trace]),
         Lesson("wait", "Watch the Conductor",
                "The round ones are sentries. They don't hurt you, they tell on you, and that is 18% trace every time. **Next Ticks** says what is coming: soon the Conductor stands in the Waiting Room, right next to you.",
-               task: "Let it come. Press Space or click Wait, twice.", spots: [.next, .wait]) { game in
+               task: "Let it come. Press {waitTick} or click Wait, twice.", spots: [.next, .wait]) { game in
             game.state.run?.ice.contains { $0.id == "conductor" && $0.position == "hall" } == true
         },
         Lesson("sleep", "Put it to sleep",
@@ -123,9 +139,9 @@ extension Lesson {
                task: "Go to the Waiting Room, then to the Ticket Office.", spots: [.node("hall"), .node("office")]) { $0.position == "office" },
         Lesson("browse", "Look around",
                "A small page next to a name means there are files. Going through them takes two ticks and makes a little noise.",
-               task: "Press B or click Read Files.", spots: [.browse]) { Set($0.state.library).isSuperset(of: ["note", "timetable"]) }.milestone(),
+               task: "Press {readHere} or click Read Files.", spots: [.browse]) { Set($0.state.library).isSuperset(of: ["note", "timetable"]) }.milestone(),
         Lesson("read", "People are softer than locks",
-               "Reading costs no time at all, so read both. The safe is going to ask you about them. **F** opens your files again whenever you need them.",
+               "Reading costs no time at all, so read both. The safe is going to ask you about them. **{files}** opens your files again whenever you need them.",
                task: "Read both papers, then go back to work.", spots: [.files, .document("note"), .document("timetable")]) {
             $0.state.read.isSuperset(of: ["note", "timetable"])
         }.pausing(),
@@ -144,14 +160,14 @@ extension Lesson {
                "A lock makes noise when it breaks. A Lull on the same door covers that up. The Breaker takes 4 memory and the Lull 2, and you have 6. More does not fit at the same time.",
                task: "Click the Lull, then the Engine Room.", spots: [.program(.lull), .node("engine")],
                note: { game in
-                   if game.isRunning(.lull, at: "hall") { return "Your Lull is still busy in the Waiting Room. Press Space until it is done." }
+                   if game.isRunning(.lull, at: "hall") { return "Your Lull is still busy in the Waiting Room. Press {waitTick} until it is done." }
                    let free = game.state.hardware.memory - game.memoryUsed
                    let fits = game.state.deck.contains { $0.payload == .lull && $0.footprint <= free }
-                   return fits ? nil : "Yours does not fit next to the Breaker. Then we do without: press W and wait for the door."
+                   return fits ? nil : "Yours does not fit next to the Breaker. Then we do without: press {waitOn} and wait for the door."
                }) { $0.isRunning(.lull, at: "engine") || $0.isOpen("engine") },
         Lesson("system", "Let it work",
                "This is your machine: one processor core, no graphics chip, 6 memory. Everything that runs shares the core. The number is how many ticks are left.",
-               task: "Press W or click Wait On. It waits until something happens.", spots: [.system, .wait]) { $0.isOpen("engine") }.milestone(),
+               task: "Press {waitOn} or click Wait On. It waits until something happens.", spots: [.system, .wait]) { $0.isOpen("engine") }.milestone(),
         Lesson("learn", "They learn",
                "The ICE has watched you, and it remembers *parts*. What you use often gets louder, and in the end it stops working. So change your tricks, or sleep for a night. They forget a little.",
                spots: [.knowledge]),
@@ -166,7 +182,27 @@ extension Lesson {
                task: "Go to The Safe. Click the Leech, then The Safe. Then wait.", spots: [.node("safe"), .program(.leech), .wait]) { $0.state.run?.hasRecord == true }.milestone(),
         Lesson("leave", "Get out",
                "It is worth nothing until you are outside. The arrows mark a door that only opens one way, out to the Slipway. Every green node is a way out.",
-               task: "Go to the Slipway and press J, or click Jack Out.", spots: [.node("slip"), .leave]) { $0.state.phase == .verdict },
+               task: "Go to the Slipway and press {jackOut}, or click Jack Out.", spots: [.node("slip"), .leave]) { $0.state.phase == .verdict },
+    ]
+
+    /// What is different without a mouse. Nobody reads these out.
+    private static let onPad: [String: (text: String?, task: String?)] = [
+        "mail": (nil, "Lean to the left with {leanLeft}, and press {press} on \"The ferry ledger\"."),
+        "leech": (nil, "Lean to the right with {leanRight}. Pick Leech, Drift and Direct, then Build."),
+        "lull": ("A **Lull** puts ICE to sleep and covers up noise. Take it **Bare** this time: nothing hides it, but it lasts longer. And if you ever want other parts, choose a program in the list below.", nil),
+        "jackIn": (nil, "Jack in with {jackIn}."),
+        "look": ("The white ring is you. Blue is open, amber is locked, green is a way out, and red is trouble. {look} looks around, {zoomIn} and {zoomOut} come closer and step back. **{recentre}** puts everything back.", nil),
+        "wait": (nil, "Let it come. Press {waitTick}, twice."),
+        "sleep": (nil, "Pick the Lull with {nextProgram}, the Waiting Room with {places}, then press {go}."),
+        "office": (nil, "Pick the Waiting Room with {places} and press {go}. Then the same with the Ticket Office."),
+        "browse": (nil, "Press {readHere}."),
+        "read": (nil, "Read both papers, then go back to work with {back}."),
+        "break": (nil, "Pick the Breaker with {nextProgram}, the Engine Room with {places}, then press {go}."),
+        "cover": (nil, "Pick the Lull with {nextProgram}, the Engine Room with {places}, then press {go}."),
+        "system": (nil, "Press {waitOn}. It waits until something happens."),
+        "phrase": (nil, "Press {panels} for the widgets. Press {press} on the line that asks for the phrase, write it, and say it."),
+        "take": (nil, "Go to The Safe. Pick the Leech with {nextProgram}, then The Safe with {go}. Then wait."),
+        "leave": (nil, "Go to the Slipway and press {jackOut}."),
     ]
 
     /// How somebody who listens gets through each lesson. Proves that it works, and drives the demo.

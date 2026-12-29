@@ -49,26 +49,12 @@ struct HomeView: View {
             .onChange(of: session.scenario.id) { session.scene.settle(in: size) }
             .offset(y: -top)
         }
-        .background { keys.disabled(!isVisible) }
         .confirmationDialog("Jack in without a single program?", isPresented: $session.asksToGoUnarmed) {
             Button("Jack In Anyway") { session.perform(.jackIn) }
             Button("Stay at the Desk", role: .cancel) {}.keyboardShortcut(.defaultAction)
         } message: {
             Text("You can walk, read and leave. You can't open locks, stop ICE or take anything with you. Build programs at the workbench on the right.")
         }
-    }
-
-    /// Left and right lean over, Esc sits back.
-    private var keys: some View {
-        Group {
-            if flat.seat == .middle {
-                Button("To the Left Screen") { session.open(session.leftTab) }.keyboardShortcut(.leftArrow, modifiers: [])
-                Button("To the Right Screen") { session.open(session.rightTab) }.keyboardShortcut(.rightArrow, modifiers: [])
-            } else {
-                Button("Back to the Room") { flat.lean(to: .middle) }.keyboardShortcut(.cancelAction)
-            }
-        }
-        .opacity(0).accessibilityHidden(true)
     }
 
     // MARK: The room
@@ -125,6 +111,7 @@ struct HomeView: View {
             .onHover { touched = $0 ? spot : touched == spot ? nil : touched }
             .overlay { if isLit(spot) { outline.shape.stroke(Theme.pink, lineWidth: 2.5).shadow(color: Theme.pink, radius: 6).allowsHitTesting(false) } }
             .accessibilityLabel(news.map { "\(name), \($0)" } ?? name)
+            .accessibilityIdentifier(Navigator.first, isEnabled: isLit(spot))
             .offset(x: box.minX, y: box.minY)
 
             HStack(spacing: 7) {
@@ -252,6 +239,7 @@ struct HomeView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
+        .accessibilityIdentifier(Navigator.first, isEnabled: isChosen)
     }
 }
 
@@ -286,19 +274,18 @@ private struct HomeBar: View {
             if let problem = session.saveProblem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.red) }
             Spacer()
             if session.flat.seat != .middle {
-                Button("Back to the Room") { session.flat.lean(to: .middle) }.buttonStyle(NeonButton()).help("Esc")
+                Button("Back to the Room") { session.flat.lean(to: .middle) }.buttonStyle(NeonButton()).help(session.controls.hints.fill("{back}"))
                     .lit(needsOther)
             } else if !isPractice {
-                Button("Workshop") { session.openWorkshop(.deck) }.buttonStyle(NeonButton()).keyboardShortcut("i", modifiers: .command)
+                Button("Workshop") { session.openWorkshop(.deck) }.buttonStyle(NeonButton()).help(session.controls.hints.fill("{workshop}"))
                 Button("Start Screen") { stage.goToStart() }.buttonStyle(NeonButton(color: Theme.dim)).help("Your game is saved.")
                 Button("Sleep a Day") { session.sleep() }.buttonStyle(NeonButton())
                     .help("The ICE forgets \(Balance.forgottenPerDay) uses of every part, flagged badges work again, and there may be mail. But the clinic gets more guards as the days go by.")
             }
-            SettingsButton { session.showsSettings = true }
+            SettingsButton(hints: session.controls.hints) { session.showsSettings = true }
             Button { session.jackIn() } label: { Label("Jack In", systemImage: "bolt.horizontal") }
                 .buttonStyle(NeonButton(color: Theme.green))
-                .keyboardShortcut(.return, modifiers: .command)
-                .help("To \(session.scenario.target), ⌘↩")
+                .help(session.controls.hints.fill("To \(session.scenario.target), {jackIn}"))
                 .accessibilityLabel("Jack In to \(session.scenario.target)")
                 .lit(session.isLit(.jackIn))
                 .disabled(isPractice && !session.isReadyToPractise)
@@ -395,6 +382,7 @@ private struct NextStep: View {
         }
         .buttonStyle(.plain)
         .disabled(session.isPlayingOut)
+        .accessibilityIdentifier(Navigator.first)
         .accessibilityLabel("Next: \(session.words(for: errand)). \(session.reason(for: errand))")
     }
 }
