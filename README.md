@@ -1,6 +1,6 @@
 # HackerZ
 
-**[Player’s guide](pages/guide.html)** · **[Help](pages/help.html)**
+**[Project page](https://hendrikreh.github.io/HackerZ/)** · **[Player’s guide](https://hendrikreh.github.io/HackerZ/guide.html)** · **[Help](https://hendrikreh.github.io/HackerZ/help.html)**
 
 A cyberpunk hacking game for the Mac. You are Z, the last of 26 copies of the same person.
 This is a prototype: one big break-in, **Record 026**, from contract to escape, three smaller jobs, a shop to spend what they bring in,
@@ -148,7 +148,7 @@ The game asks before it closes. Only the tutorial has to start over after that.
 - **Controls:** `Bindings.swift` in `Sources/HackerZControls` says which key, mouse button and controller button means what to begin with, `Command.swift`
   next to it what there is to do. Texts name a command, as in `{waitOn}`, and `Hints` fills in what is set. What the player changes is in the settings, not in the saved game.
 - **Difficulty:** the numbers in `Balance` in `Sources/HackerZCore/Program.swift`, and what the levels change in `Difficulty.swift` next to it.
-- **Project page:** the folder `pages`. It is not online, open `pages/index.html` in a browser. The guide and the small workbench in `site.js`
+- **Project page:** the folder `pages`. Every push to `master` that changes it publishes it. The guide and the small workbench in `site.js`
   repeat numbers from `Balance`, the shop and the jobs, so change them together. Keep it free of solutions.
 
 ## Check

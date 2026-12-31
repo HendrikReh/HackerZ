@@ -34,6 +34,8 @@
       <a href="#jobs">Jobs</a>
       <a href="#vesper">Vesper Nine</a>
       <a href="guide.html">Guide</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/HendrikReh/HackerZ">GitHub</a>
     </nav>
   </header>
 
@@ -46,9 +48,11 @@
         <h1 id="title"><img src="assets/wordmark.svg" alt="HackerZ" width="580" height="100"></h1>
         <p class="pitch">Break in. Copy one record. Get out.<br>Die in there, and you wake up tomorrow.<br>You always do.</p>
         <div class="menu">
+          <a href="#install">Build the game<small>Three commands, about a minute</small></a>
           <a href="guide.html">Player’s guide</a>
+          <a href="https://github.com/HendrikReh/HackerZ">Source code</a>
         </div>
-        <p class="needs-mac">For Macs with macOS 27. Plays offline.<br>No account, no ads, no tracking.<br>There is no public download.</p>
+        <p class="needs-mac">For Macs with macOS 27. Plays offline.<br>No account, no ads, no tracking.</p>
       </div>
       <button class="quiet hush" type="button" data-film="opening" hidden>Pause</button>
     </section>
@@ -295,15 +299,49 @@
         </figure>
       </div>
     </section>
+
+    <section class="wrap block" id="install" aria-labelledby="install-title">
+      <h2 id="install-title">Jack in</h2>
+      <p class="lead">There is no ready-made app to download yet. You build the game on your own Mac, and everything it needs is in the repository. New here? The start screen has a tutorial, a small practice job with a patient teacher. If the guards hear too much of you after that, there is an easier setting, and you can change it in the middle of a run.</p>
+      <div class="columns">
+        <div>
+          <h3>What you need</h3>
+          <ul>
+            <li>a Mac with macOS 27</li>
+            <li>Xcode 27, free from Apple. Open it once after installing.</li>
+            <li>about 600&nbsp;MB of free space, besides Xcode</li>
+          </ul>
+          <p>On an M4&nbsp;Pro, the first build takes about a minute. The script signs the app for your Mac only and sends nothing anywhere.</p>
+          <p style="margin-top:14px">If something goes wrong, see <a href="help.html">Help</a>.</p>
+        </div>
+        <ol class="steps">
+          <li>
+            <h3>Get the code</h3>
+            <div class="code"><pre tabindex="0"><code>git clone https://github.com/HendrikReh/HackerZ.git
+cd HackerZ</code></pre></div>
+          </li>
+          <li>
+            <h3>Build the app</h3>
+            <div class="code"><pre tabindex="0"><code>python3 scripts/bundle.py</code></pre></div>
+          </li>
+          <li>
+            <h3>Move it to your applications and play</h3>
+            <div class="code"><pre tabindex="0"><code>mv dist/HackerZ.app /Applications/
+open /Applications/HackerZ.app</code></pre></div>
+          </li>
+        </ol>
+      </div>
+    </section>
   </main>
 
   <footer>
     <div class="wrap">
       <span>© 2026 Hendrik Reh</span>
+      <a href="https://github.com/HendrikReh/HackerZ">Code</a>
       <a href="guide.html">Player’s guide</a>
       <a href="help.html">Help</a>
       <a href="https://github.com/HendrikReh">More projects</a>
-      <span class="legal">Written in Swift with SwiftUI and RealityKit. The models were made in Blender, and the sounds are calculated while you play. The voices were generated with the open speech model <a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro-82M</a> (Apache&nbsp;2.0). Free for noncommercial use under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial License</a>.</span>
+      <span class="legal">Written in Swift with SwiftUI and RealityKit. The models were made in Blender, and the sounds are calculated while you play. The voices were generated with the open speech model <a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro-82M</a> (Apache&nbsp;2.0). Free for noncommercial use under the <a href="https://github.com/HendrikReh/HackerZ/blob/master/LICENSE.md">PolyForm Noncommercial License</a>.</span>
     </div>
   </footer>
 
